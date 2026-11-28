@@ -9,13 +9,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material3.Card
+import androidx.compose.material.icons.filled.PendingActions
+import com.marks2games.gravitygame.ui.theme.ConsoleMenuPanel
+import com.marks2games.gravitygame.ui.theme.ConsolePanel as Card
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -38,8 +38,8 @@ fun ActionMenu(
         modifier = modifier.clickable { onActionMenuClick() }
     ) {
             Icon(
-                imageVector = Icons.Default.Menu,
-                contentDescription = "Menu icon",
+                imageVector = Icons.Default.PendingActions,
+                contentDescription = stringResource(R.string.districtPlannedAction),
                 tint = Color.White,
                 modifier = Modifier
                     .padding(16.dp)
@@ -92,7 +92,7 @@ fun ActionList(
     getActionDescription: (Action) -> ActionDescriptionData,
     deleteAction: (Action) -> Unit
 ){
-    Card(
+    ConsoleMenuPanel(
         modifier = modifier
             .padding(8.dp)
     ){
@@ -136,20 +136,7 @@ private fun ActionRow(
     getActionDescription: (Action) -> ActionDescriptionData,
     deleteAction: (Action) -> Unit
 ){
-    val descriptionData = remember { getActionDescription(action) }
-
-    val description = when (descriptionData) {
-        is ActionDescriptionData.GenericDescription -> {
-            val actionName = stringResource(descriptionData.actionNameRes)
-            stringResource(R.string.action_description_generic, actionName, descriptionData.planetName)
-        }
-
-        is ActionDescriptionData.DistrictDescription -> {
-            val actionName = stringResource(descriptionData.actionNameRes)
-            val districtName = stringResource(descriptionData.districtNameRes)
-            stringResource(R.string.action_description_district, actionName, districtName, descriptionData.planetName)
-        }
-    }
+    val description = actionDescriptionText(getActionDescription(action))
 
     SwipeUtil(
         delete = { deleteAction(action) },
@@ -165,6 +152,20 @@ private fun ActionRow(
                 thickness = 1.dp
             )
         }
-
     }
+}
+
+@Composable
+internal fun actionDescriptionText(description: ActionDescriptionData): String = when (description) {
+    is ActionDescriptionData.GenericDescription -> stringResource(
+        R.string.action_description_generic,
+        stringResource(description.actionNameRes),
+        description.planetName,
+    )
+    is ActionDescriptionData.DistrictDescription -> stringResource(
+        R.string.action_description_district,
+        stringResource(description.actionNameRes),
+        stringResource(description.districtNameRes),
+        description.planetName,
+    )
 }

@@ -4,8 +4,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import com.marks2games.gravitygame.ui.theme.ConsoleAlertDialog as AlertDialog
+import com.marks2games.gravitygame.ui.theme.ConsoleButton as Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,19 +41,19 @@ fun ResourceInfoDialog (
                 Image(
                     painter = painterResource(
                         when (resource) {
-                            Resource.METAL -> R.drawable.metal_icon
-                            Resource.BIOMASS -> R.drawable.biomass_icon
-                            Resource.RESEARCH -> R.drawable.research_icon
-                            Resource.TRADE_POWER -> R.drawable.tradepower_icon
-                            Resource.ARMY -> R.drawable.warship_material_icon
-                            Resource.CREDITS -> R.drawable.money_icon
-                            Resource.EXPEDITIONS -> R.drawable.expedition_icon
-                            Resource.ORGANIC_SEDIMENTS -> R.drawable.organic_sediments_icon
-                            Resource.INFRASTRUCTURE -> R.drawable.infrastructure_icon
-                            Resource.ROCKET_MATERIALS -> R.drawable.rocket_material_icon
-                            Resource.PROGRESS -> R.drawable.progress_icon
-                            Resource.DEVELOPMENT -> R.drawable.development_icon
-                            Resource.INFLUENCE -> R.drawable.influence_icon
+                            Resource.METAL -> R.drawable.metal_icon_detail
+                            Resource.BIOMASS -> R.drawable.biomass_icon_detail
+                            Resource.RESEARCH -> R.drawable.research_icon_detail
+                            Resource.TRADE_POWER -> R.drawable.tradepower_icon_detail
+                            Resource.ARMY -> R.drawable.warship_material_icon_detail
+                            Resource.CREDITS -> R.drawable.money_icon_detail
+                            Resource.EXPEDITIONS -> R.drawable.expedition_icon_detail
+                            Resource.ORGANIC_SEDIMENTS -> R.drawable.organic_sediments_icon_detail
+                            Resource.INFRASTRUCTURE -> R.drawable.infrastructure_icon_detail
+                            Resource.ROCKET_MATERIALS -> R.drawable.rocket_material_icon_detail
+                            Resource.PROGRESS -> R.drawable.progress_icon_detail
+                            Resource.DEVELOPMENT -> R.drawable.development_icon_detail
+                            Resource.INFLUENCE -> R.drawable.influence_icon_detail
                         }
                     ),
                     contentDescription = "Resource icon",

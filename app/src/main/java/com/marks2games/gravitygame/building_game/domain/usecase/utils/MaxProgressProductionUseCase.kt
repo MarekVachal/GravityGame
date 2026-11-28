@@ -1,6 +1,7 @@
 package com.marks2games.gravitygame.building_game.domain.usecase.utils
 
 import android.util.Log
+import com.marks2games.gravitygame.building_game.data.model.District
 import com.marks2games.gravitygame.building_game.data.model.Action
 import com.marks2games.gravitygame.building_game.data.model.InfrastructureSetting
 import com.marks2games.gravitygame.building_game.data.model.Planet
@@ -27,7 +28,10 @@ class MaxProgressProductionUseCase @Inject constructor(
         updatedPlanet = updatedPlanet.copy(
             metal = generateMetal.invoke(updatedPlanet, technologies).first,
             progressSetting = 0,
-            infrastructureSetting = InfrastructureSetting.MAXIMUM
+            infrastructureSetting = InfrastructureSetting.MAXIMUM,
+            districts = updatedPlanet.districts.map {
+                if (it is District.Industrial) it.copy(infrastructureSetting = InfrastructureSetting.MAXIMUM) else it
+            },
         )
         val resultInfra = produceInfrastructure.invoke(updatedPlanet, actions, true, technologies)
         val newInfra = when (resultInfra) {

@@ -3,34 +3,20 @@ package com.marks2games.gravitygame.ui.theme
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.sp
 import com.marks2games.gravitygame.R
 
-val bodyFontFamily = FontFamily(
-    Font(R.font.audiowide)
-)
+private val displayFont = FontFamily(Font(R.font.audiowide))
+private val baseline = Typography()
 
-val displayFontFamily = FontFamily(
-    Font(R.font.audiowide)
-)
-
-
-// Default Material 3 typography values
-val baseline = Typography()
-
-val AppTypography = Typography(
-    displayLarge = baseline.displayLarge.copy(fontFamily = displayFontFamily),
-    displayMedium = baseline.displayMedium.copy(fontFamily = displayFontFamily),
-    displaySmall = baseline.displaySmall.copy(fontFamily = displayFontFamily),
-    headlineLarge = baseline.headlineLarge.copy(fontFamily = displayFontFamily),
-    headlineMedium = baseline.headlineMedium.copy(fontFamily = displayFontFamily),
-    headlineSmall = baseline.headlineSmall.copy(fontFamily = displayFontFamily),
-    titleLarge = baseline.titleLarge.copy(fontFamily = displayFontFamily),
-    titleMedium = baseline.titleMedium.copy(fontFamily = displayFontFamily),
-    titleSmall = baseline.titleSmall.copy(fontFamily = displayFontFamily),
-    bodyLarge = baseline.bodyLarge.copy(fontFamily = bodyFontFamily),
-    bodyMedium = baseline.bodyMedium.copy(fontFamily = bodyFontFamily),
-    bodySmall = baseline.bodySmall.copy(fontFamily = bodyFontFamily),
-    labelLarge = baseline.labelLarge.copy(fontFamily = bodyFontFamily),
-    labelMedium = baseline.labelMedium.copy(fontFamily = bodyFontFamily),
-    labelSmall = baseline.labelSmall.copy(fontFamily = bodyFontFamily),
+internal val AppTypography = baseline.copy(
+    displayLarge = baseline.displayLarge.copy(fontFamily = displayFont),
+    displayMedium = baseline.displayMedium.copy(fontFamily = displayFont),
+    displaySmall = baseline.displaySmall.copy(fontFamily = displayFont),
+    headlineLarge = baseline.headlineLarge.copy(fontFamily = displayFont),
+    headlineMedium = baseline.headlineMedium.copy(fontFamily = displayFont),
+    headlineSmall = baseline.headlineSmall.copy(fontFamily = displayFont),
+    titleLarge = baseline.titleLarge.copy(fontFamily = displayFont, letterSpacing = 0.3.sp),
+    titleMedium = baseline.titleMedium.copy(fontFamily = displayFont, letterSpacing = 0.2.sp),
+    labelLarge = baseline.labelLarge.copy(letterSpacing = 0.65.sp)
 )

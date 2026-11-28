@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import com.marks2games.gravitygame.battle_game.data.model.FleetMove
 import com.marks2games.gravitygame.battle_game.data.model.Location
 import com.marks2games.gravitygame.battle_game.ui.utils.MapBox
 import com.marks2games.gravitygame.battle_game.ui.screens.battleMapScreen.BattleViewModel
@@ -49,7 +50,7 @@ class TinyMap : BattleMap() {
     override fun MapLayout(
         modifier: Modifier,
         battleModel: BattleViewModel,
-        record: List<Map<Ship, Int>>,
+        record: List<FleetMove>,
         enemyRecord: List<Ship>,
         locationList: List<Location>
     ) {
@@ -517,5 +518,3 @@ class TinyMap : BattleMap() {
         }
     }
 }
-
-

@@ -32,8 +32,12 @@ class ProduceMilitaryCompoundsUseCase @Inject constructor(
         val district = planet.districts
             .filterIsInstance<District.ExpeditionPlatform>()
             .firstOrNull() ?: return Pair(planet.army, planet.rocketMaterials)
-        val productionRate = district.generateResources().produced[Resource.ARMY] ?: 0
-        val consumptionRate = district.generateResources().consumed[Resource.ARMY] ?: 0
+        val resources = district.generateResources()
+        val productionRate = resources.produced[Resource.ARMY] ?: 0
+        val consumptionRate = resources.consumed[Resource.ARMY] ?: 0
+        if (productionRate == 0 || consumptionRate == 0 || planet.armyConstructionSetting <= 0) {
+            return planet.army to planet.rocketMaterials
+        }
         val synergyBonus = applySynergy(
             resource = Resource.ARMY,
             districtId = district.districtId,

@@ -1,6 +1,7 @@
 package com.marks2games.gravitygame.ui.viewModel
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.IntSize
 import androidx.lifecycle.ViewModel
 import com.marks2games.gravitygame.core.data.model.MapNode
@@ -32,6 +33,7 @@ abstract class MapViewModel<T : MapNode> (
 
     private val _mapUiState = MutableStateFlow<MapUiState<T>>(MapUiState())
     val mapUiState = _mapUiState.asStateFlow()
+    private var pixelsPerDp = 1f
 
     protected fun updateState(transform: MapUiState<T>.() -> MapUiState<T>) {
         _mapUiState.update(transform)
@@ -70,7 +72,7 @@ abstract class MapViewModel<T : MapNode> (
                         newOffset = newOffset,
                         scale = mapUiState.value.scale,
                         mapSize = mapUiState.value.mapSize,
-                        nodeSize = mapUiState.value.buttonSize,
+                        nodeSize = state.buttonSize * pixelsPerDp,
                         isMapRotating = mapConfig.isMapRotating
                     )
                 )
@@ -79,17 +81,25 @@ abstract class MapViewModel<T : MapNode> (
     }
 
     fun updateScreenSize(
-        newScreenSize: IntSize
+        newScreenSize: IntSize,
+        minimumMapSize: IntSize = IntSize.Zero,
+        density: Float = 1f,
     ) {
-        val mapSize = updateMapSize.invoke(
+        if (newScreenSize.width == 0 || newScreenSize.height == 0) return
+        pixelsPerDp = density
+        val viewportMapSize = updateMapSize.invoke(
             newScreenSize = newScreenSize,
             spaceBetweenNodes = mapConfig.spaceBetweenNodes
         )
 
+        val mapSize = Size(
+            width = maxOf(viewportMapSize.width, minimumMapSize.width.toFloat()),
+            height = maxOf(viewportMapSize.height, minimumMapSize.height.toFloat()),
+        )
         val minScale = updateMinScale.invoke(
             newScreenSize = newScreenSize,
             mapSize = mapSize,
-            buttonSize = mapConfig.defaultButtonSize,
+            buttonSize = mapConfig.defaultButtonSize * density,
             nodesPadding = mapConfig.nodesPadding
         )
         val scale = minScale
@@ -100,7 +110,7 @@ abstract class MapViewModel<T : MapNode> (
             newOffset = Offset.Zero,
             scale = scale,
             mapSize = mapSize,
-            nodeSize = buttonSize,
+            nodeSize = buttonSize * density,
             isMapRotating = mapConfig.isMapRotating
         )
 

@@ -22,10 +22,11 @@ class CreateNewPlanetUseCase @Inject constructor(
     private val generatePlanetIdUseCase: GeneratePlanetIdUseCase,
     private val countPlanetsInInnerSphere: CountPlanetsInInnerSphereUseCase
 ) {
-    operator fun invoke(empire: Empire): Empire {
-        val planetCost = calculatePlanetCost.invoke(empire.planetsCount, empire.technologies)
+    operator fun invoke(empire: Empire, chargeExpeditions: Boolean = true): Empire {
         val planetId = generatePlanetIdUseCase.invoke(empire.planets)
-        val updatedExpeditions = empire.expeditions - planetCost
+        val updatedExpeditions = if (chargeExpeditions) {
+            empire.expeditions - calculatePlanetCost(empire.planetsCount, empire.technologies)
+        } else empire.expeditions
         val planetType = when (empire.lastGetPlanet) {
             SmallPlanet -> MediumPlanet
             MediumPlanet -> LargePlanet
@@ -48,7 +49,9 @@ class CreateNewPlanetUseCase @Inject constructor(
         return empire.copy(
             expeditions = updatedExpeditions,
             planets = updatedPlanets,
-            borderForNewPlanet = calculatePlanetCost.invoke(empire.planetsCount + 1, empire.technologies),
+            borderForNewPlanet = if (chargeExpeditions) {
+                calculatePlanetCost.invoke(empire.planetsCount + 1, empire.technologies)
+            } else empire.borderForNewPlanet,
             lastGetPlanet = planetType,
             planetsCount = empire.planetsCount + 1
         )

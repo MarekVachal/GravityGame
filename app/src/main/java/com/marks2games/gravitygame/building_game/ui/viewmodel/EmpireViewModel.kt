@@ -10,11 +10,12 @@ import com.marks2games.gravitygame.building_game.data.model.Empire
 import com.marks2games.gravitygame.building_game.data.model.EmpireUiState
 import com.marks2games.gravitygame.building_game.data.model.Planet
 import com.marks2games.gravitygame.building_game.data.model.Technology
-import com.marks2games.gravitygame.building_game.data.model.Trade
+import com.marks2games.gravitygame.building_game.data.model.TradeOrder
 import com.marks2games.gravitygame.building_game.data.model.Transport
 import com.marks2games.gravitygame.building_game.data.util.ActionDescriptionData
 import com.marks2games.gravitygame.building_game.domain.usecase.GetEmpireUseCase
 import com.marks2games.gravitygame.building_game.domain.usecase.newturn.NewTurnUseClass
+import com.marks2games.gravitygame.building_game.domain.usecase.newturn.utils.CalculatePlanetCost
 import com.marks2games.gravitygame.building_game.domain.usecase.technology.GetTechnologyPriceUseCase
 import com.marks2games.gravitygame.building_game.domain.usecase.transport.CreateTransportListUseCase
 import com.marks2games.gravitygame.building_game.domain.usecase.useractions.AddTradeActionUseCase
@@ -25,7 +26,11 @@ import com.marks2games.gravitygame.building_game.domain.usecase.utils.DeleteActi
 import com.marks2games.gravitygame.building_game.domain.usecase.utils.DeleteTransportUseCase
 import com.marks2games.gravitygame.building_game.domain.usecase.utils.GetActionDescriptionUseCase
 import com.marks2games.gravitygame.building_game.domain.usecase.utils.UpdateActionsUseCase
+import com.marks2games.gravitygame.building_game.ui.tutorial.BuilderTutorialStep
+import com.marks2games.gravitygame.core.domain.error.NewTurnError.TradeError
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -37,6 +42,7 @@ import javax.inject.Inject
 class EmpireViewModel @Inject constructor(
     private val getEmpireUseCase: GetEmpireUseCase,
     private val newTurnUseCase: NewTurnUseClass,
+    private val calculatePlanetCost: CalculatePlanetCost,
     private val saveEmpireUseCase: SaveEmpireUseCase,
     private val addTradeActionUseCase: AddTradeActionUseCase,
     private val addTransportActionUseCase: AddTransportActionUseCase,
@@ -55,6 +61,14 @@ class EmpireViewModel @Inject constructor(
     val testEmpire: StateFlow<Empire> = _testEmpire.asStateFlow()
     private val _empireUiState = MutableStateFlow(EmpireUiState())
     val empireUiState: StateFlow<EmpireUiState> = _empireUiState.asStateFlow()
+    private val _seenTutorialSteps = MutableStateFlow(emptySet<BuilderTutorialStep>())
+    internal val seenTutorialSteps = _seenTutorialSteps.asStateFlow()
+    private val _tutorialColony = MutableStateFlow<String?>(null)
+    internal val tutorialColony = _tutorialColony.asStateFlow()
+
+    internal fun acknowledgeTutorialStep(step: BuilderTutorialStep) {
+        _seenTutorialSteps.update { it + step }
+    }
 
     fun updateActionsAfterBackToEmpireScreen(planetId: Int?, actions: List<Action>){
         _empire.update { state ->
@@ -73,6 +87,11 @@ class EmpireViewModel @Inject constructor(
                 errors = result.second
             )
         }
+    }
+
+    fun renamePlanet(planetId: Int, name: String) {
+        _empire.update { it.withPlanetName(planetId, name) }
+        _testEmpire.update { it.withPlanetName(planetId, name) }
     }
 
     fun isErrorListEmpty(): Boolean {
@@ -116,6 +135,9 @@ class EmpireViewModel @Inject constructor(
             updateActionsShown(false)
         }
     }
+
+    fun getColonizationCost(empire: Empire): Int =
+        calculatePlanetCost(empire.planetsCount, empire.technologies)
 
     fun getTechnologyPrice(): Int{
         return getTechnologyPrice.invoke(
@@ -188,10 +210,8 @@ class EmpireViewModel @Inject constructor(
     fun launchEmpireScreen() {
         viewModelScope.launch {
             val newEmpire = getEmpireUseCase.invoke()
-            _empire.update { newEmpire }
-            testNewTurn(newEmpire)
-
-            updateHasLaunchedEmpireScreen(true)
+            withContext(Dispatchers.Default) { testNewTurn(newEmpire) }
+            _empire.value = newEmpire.copy(hasLaunched = true)
         }
     }
 
@@ -216,8 +236,13 @@ class EmpireViewModel @Inject constructor(
     }
 
     fun newTurn() {
-        val newTurnResult = newTurnUseCase.invoke(empire.value, false)
+        val previousEmpire = empire.value
+        val newTurnResult = newTurnUseCase.invoke(previousEmpire, false)
         val updatedEmpire = newTurnResult.first
+        if (_tutorialColony.value == null && updatedEmpire.planets.size > previousEmpire.planets.size) {
+            val previousPlanetIds = previousEmpire.planets.mapTo(mutableSetOf()) { it.id }
+            _tutorialColony.value = updatedEmpire.planets.firstOrNull { it.id !in previousPlanetIds }?.name
+        }
         _empire.update { updatedEmpire }
         _empireUiState.update { state ->
             state.copy(
@@ -226,6 +251,8 @@ class EmpireViewModel @Inject constructor(
             )
         }
         testNewTurn(updatedEmpire)
+        val tradeErrors = newTurnResult.second.filterIsInstance<TradeError>()
+        _empireUiState.update { state -> state.copy(errors = tradeErrors + state.errors) }
         viewModelScope.launch {
             saveEmpireUseCase.invoke(updatedEmpire)
         }
@@ -280,24 +307,11 @@ class EmpireViewModel @Inject constructor(
         _testEmpire.update { result.first }
     }
 
-    fun addTradeAction(context: Context, planetId: Int, trade: Trade) {
+    fun addTradeAction(planetId: Int, order: TradeOrder) {
         _empire.update { state ->
-            state.copy(
-                actions = addTradeActionUseCase.invoke(
-                    testEmpire.value.actions,
-                    planetId,
-                    trade
-                )
-
-            )
+            state.copy(actions = addTradeActionUseCase(state.actions, planetId, order))
         }
-        val updatedEmpire = _empire.value
-        Toast.makeText(
-            context,
-            context.getString(R.string.actionAdded),
-            Toast.LENGTH_SHORT
-        ).show()
-        testEmpireAfterActionChange(updatedEmpire)
+        testEmpireAfterActionChange(empire.value)
     }
 
     fun addTransportAction(context: Context ,planetId: Int, transport: Transport) {

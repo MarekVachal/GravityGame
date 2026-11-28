@@ -45,6 +45,26 @@ replaces an existing notification for the same room; it does not guarantee
 exactly-once FCM delivery. Automatic retries are disabled to avoid repeating
 time-sensitive invitations. FCM TTL is one minute; monitor function errors.
 
+## Global statistics
+
+The signed-in Android client calls `getGlobalStatistics` in `us-central1`.
+The function lists Firebase Auth accounts and summarizes existing `empires`
+and `users/{uid}/battleResults` data from the default Standard Firestore database.
+It returns player codes, aggregate game statistics, and earned achievement IDs.
+The leaderboard response is cached for up to five minutes per function instance.
+A call with `scope: "achievements"` returns uncached achievement progress for
+the authenticated account, calculated from saved battle history and the current\nempire save. Deleting the empire resets the corresponding empire milestones. The rules
+for the raw battle documents keep the same access restrictions.
+
+Give the function's runtime service account permission to list Firebase Auth
+users and read Firestore documents. `roles/firebaseauth.viewer` and
+`roles/datastore.viewer` provide those permissions. Deploy the callable before
+releasing the Android feature:
+
+```powershell
+npx.cmd firebase-tools deploy --only functions:notifications:getGlobalStatistics --project gravitygame-446320
+```
+
 ## Previously distributed credentials
 
 If a real key was ever included in an APK/AAB or committed, revoke that key in

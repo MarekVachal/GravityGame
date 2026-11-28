@@ -17,7 +17,8 @@ class CreateDistrictNodesUseCase @Inject constructor() {
                 posX = districtNode.posX,
                 posY = districtNode.posY,
                 connections = districtNode.connections,
-                buttonColor = Color.White
+                buttonColor = Color.White,
+                globePosition = districtNode.globePosition,
             )
         }
     }

@@ -3,7 +3,7 @@
     <string name="discordInviteLink" translatable="false">https://discord.gg/H4hFa3vgvZ</string>
     <string name="buyMeACoffeeLink" translatable="false">https://buymeacoffee.com/gravitygame</string>
     <string name="facebookLink" translatable="false">https://www.facebook.com/groups/979557247091776/</string>
-    <string name="gravityGameEmail" translatable="false">gravitygame2024@gmail.com</string>
+    <string name="gravityGameEmail" translatable="false">gravitygame@marks2games.com</string>
     <string name="privacyPolicyLink" translatable="false">https://docs.google.com/document/d/1XP6rsyd4VdUXliGmDUuSyLPMT89v0QqzR1r--vrvh7E/edit?usp=sharing</string>
     <string name="privacyPolicy">Privacy Policy</string>
     <string name="errorToOpenLink">The link can not be open</string>
@@ -19,6 +19,8 @@
     <string name="possibleShipsToMove">Your units</string>
     <string name="shipsToMove">Units on position</string>
     <string name="cancel">Cancel</string>
+    <string name="matchmakingFailed">Unable to find or confirm a match.</string>
+    <string name="matchmakingRetry">Try again</string>
     <string name="attack">Attack</string>
     <string name="tinyMapName">Tiny map</string>
     <string name="maxLosses">Max losses</string>
@@ -61,7 +63,7 @@
     <string name="selectLanguage">Select language</string>
     <string name="english" translatable="false">English</string>
     <string name="czech" translatable="false">Čeština</string>
-    <string name="showTutorial">Show tutorial</string>
+    <string name="showTutorial">Show tutorials</string>
     <string name="donateTitle" translatable="false">Donate</string>
     <string name="manyShipsOnBaseLocation">There is too many units on your base planet.</string>
     <string name="statisticTitle">Statistics</string>
@@ -196,6 +198,11 @@
     <string name="notificationBodyOpponentFound">Tap to confirm your presence. You must confirm in 1 minute.</string>
     <string name="userEmail" translatable="false">Email</string>
     <string name="displayName">Name</string>
+    <string name="renamePlayer">Change in-game name</string>
+    <string name="renamePlayerHint">This name appears in global statistics.</string>
+    <string name="renamePlayerSave">Save</string>
+    <string name="renamePlayerSaving">Saving…</string>
+    <string name="renamePlayerFailed">Couldn’t save the name. Try again.</string>
     <string name="logOut" translatable="false">Logout</string>
     <string name="userLogout">No user is login.</string>
     <string name="login" translatable="false">Login</string>
@@ -406,10 +413,149 @@
     <string name="emptyDistrictDescription">Increases Biomass capacity by 100.</string>
     <string name="inConstructionDistrictDescription">A new District is constructed on this tile.</string>
     <string name="IndustrialDistrictDescription">Increases Rocket Material storage capacity by 100.  Mode 1: Converts 50 Metals into 50 Infrastructure. Mode 2: Converts 20 Metals and 20 Organic Sediments into 10 Rocket Materials (unlocked by research). Mode 3: Converts 20 Organic Sediments into 10 Metals (unlocked by research).</string>
-    <string name="expeditionPlatformDistrictDescription">At most one Expedition Platform can exist on each planet.  For X Organic Sediments, it transports 10×X units of any resources to another planet and brings 10×X units back. The destination planet does not need to have an Expedition Platform; however, in that case, resources cannot be transported back. Such planets can only receive resources.  Each turn, the platform may perform one of the following actions (these are actions, not modes that need to be switched):  For 10 Rocket Materials, produces 10 Warship Components. Once 100 components are accumulated, one warship can be constructed: Cruiser / Destroyer / Ghost / Warper. Each planet may manage one warship. Only one Warper may exist in the entire Empire; other ships can be built up to a total of 10. Once constructed, a warship requires 20 Influence per turn for upkeep. The Warper requires 40 Influence per turn for upkeep.  For 10 Rocket Materials, produces 10 Colonization Ships. When the total number of Colonization Ships across all planets exceeds 100 × 1.4^(number of planets − 1), a new planet is added to the Empire.</string>
+    <string name="expeditionPlatformDistrictDescription">At most one Expedition Platform can exist on each planet.  For X Organic Sediments, it transports 10×X units of any resources to another planet and brings 10×X units back. The destination planet does not need to have an Expedition Platform; however, in that case, resources cannot be transported back. Such planets can only receive resources.  Each turn, the platform may perform one of the following actions (these are actions, not modes that need to be switched):  For 10 Rocket Materials, produces 10 Warship Components. Once 100 components are accumulated, one warship can be constructed: Cruiser / Destroyer / Ghost / Warper. Finished ships join the Empire’s fleet. The fleet can hold any number of each ship type.  For 10 Rocket Materials, produces 10 Colonization Ships. When the total number of Colonization Ships across all planets exceeds 100 × 1.4^(number of planets − 1), a new planet is added to the Empire.</string>
     <string name="urbanCenterDistrictDescription">Mode 1: Converts 10 Biomass into 10 Research. Mode 2: Produces 10 Influence.</string>
     <string name="unnocupatedDistrictDescription">An unoccupied District. It must be settled before it can be used.</string>
     <string name="testTurn">TEST TURN</string>
 
 
+    <string name="appStartupLoading">Starting Gravity Game…</string>
+    <string name="empireLoading">Loading empire data…</string>
+    <string name="battleHistoryLoading">Loading battle history…</string>
+    <string name="battleHistorySignIn">Sign in to view and save battle history.</string>
+    <string name="battleHistoryRetry">Couldn’t load battle history. Try again</string>
+    <string name="battleHistoryEmpty">No battles recorded yet.</string>
+    <string name="planetDistrictList">Districts %1$d/%2$d</string>
+    <string name="planetDistrictCount">%1$s · %2$d</string>
+    <string name="planetDistrictNumber">%1$s #%2$d</string>
+    <string name="planetDistrictListClose">Close</string>
+    <string name="planetDistrictNeighbors">Connected districts</string>
+    <string name="planetDistrictNoNeighbors">No connected districts</string>
+    <string name="planetDistrictCurrentMode">Current mode: %1$s</string>
+    <string name="planetDistrictPlannedMode">Planned mode: %1$s</string>
+    <string name="planetDistrictSharedProduction">The research target applies to the whole planet.</string>
+    <string name="chooseGameType">Choose a game type</string>
+    <string name="freeBattle">FREE battle</string>
+    <string name="scoredBattle">SCORED battle</string>
+    <string name="scoredShipRequired">SCORED requires a warship in your empire.</string>
+    <string name="scoredArmySize">Select at least one owned ship within the map limit.</string>
+    <string name="battleResultSaving">Saving the battle result…</string>
+    <string name="battleResultSaveFailed">The battle result could not be saved.</string>
+    <string name="battleResultSaveRetry">Try again</string>
+    <string name="tradeBack">Back</string>
+    <string name="tradeCenterTitle">Trade Center</string>
+    <string name="tradeBalances">Credits: %1$s · Tradepower: %2$d</string>
+    <string name="tradeStock">Projected storage: %1$d / %2$d</string>
+    <string name="tradeStockLine">%1$s: %2$d</string>
+    <string name="tradeTurnHint" formatted="false">Orders run in sequence at the start of the next turn, after the 1% credit deduction. Transport uses 1 organic sediment per started batch of 10 units.</string>
+    <string name="tradeBuy">Buy</string>
+    <string name="tradeSell">Sell</string>
+    <string name="tradeAvailable">Available resource: %1$s · Organic sediments for fuel: %2$s</string>
+    <string name="tradeQuantity">Quantity</string>
+    <string name="tradePowerAssigned">Tradepower for this order</string>
+    <string name="tradeBuyQuote">Cost: %1$s credits · Fuel: %2$d</string>
+    <string name="tradeSellQuote">Proceeds: %1$s credits · Fuel: %2$d</string>
+    <string name="tradeAddOrder">Queue order</string>
+    <string name="tradeOrders">Queued orders</string>
+    <string name="tradeOrderLine">%1$s %2$d × %3$s · %4$s · Tradepower: %5$d</string>
+    <string name="tradeRemoveOrder">Cancel order</string>
+    <string name="tradeTurnError">Trade for %1$s failed. %2$s</string>
+    <string name="tradeErrorInvalid">Enter a valid quantity and tradepower.</string>
+    <string name="tradeErrorPlanet">Choose a planet for the transport.</string>
+    <string name="tradeErrorPower">Tradepower is insufficient or unavailable for this resource.</string>
+    <string name="tradeErrorFuel">The planet has insufficient organic sediments for transport.</string>
+    <string name="tradeErrorPlanetStock">There is insufficient stock to sell, including the transport fuel.</string>
+    <string name="tradeErrorCenterCapacity">The Trade Center has insufficient free storage.</string>
+    <string name="tradeErrorCenterStock">The Trade Center has insufficient stock of this resource.</string>
+    <string name="tradeErrorCredits">The empire has insufficient credits.</string>
+    <string name="tradeErrorPlanetCapacity">The destination has insufficient storage.</string>
+    <string name="chooseAiDifficulty">Choose AI difficulty</string>
+    <string name="aiDifficultyEasy">Easy</string>
+    <string name="aiDifficultyMedium">Medium</string>
+    <string name="aiDifficultyHard">Hard</string>
+    <string name="aiDifficultyEasyDescription">Looks for open routes and straightforward attacks.</string>
+    <string name="aiDifficultyMediumDescription">Coordinates fleets and weighs losses in each engagement.</string>
+    <string name="aiDifficultyHardDescription">Evaluates more deployments and anticipates counterattacks.</string>
+    <string name="aiBattleHistoryLabel">%1$s · vs AI · %2$s</string>
+    <string name="planetPicker">Planets</string>
+    <string name="expeditionsTurnInfo">A new planet is colonized at the end of the turn when you have enough expeditions.</string>
+    <string name="renamePlanet">Rename planet</string>
+    <string name="planetName">Planet name</string>
+    <string name="districtPlannedAction">Planned action</string>
+    <string name="districtDeleteAction">Remove planned action</string>
+    <string name="districtPlannedValue">Planned value: %1$s</string>
+    <string name="undoMove">Undo move</string>
+    <string name="expeditionsNextPlanetCost">You need %1$d colony ships to colonize the next planet.</string>
+    <string name="globalStatistics">Global statistics</string>
+    <string name="globalStatisticPlayer">Player</string>
+    <string name="globalStatisticPlayerCode">Player %1$s</string>
+    <string name="globalStatisticPlanets">Planets</string>
+    <string name="globalStatisticEmpireTurns">Empire turns</string>
+    <string name="globalStatisticBattles">Battles</string>
+    <string name="globalStatisticAverageTurns">Avg. battle turns</string>
+    <string name="globalStatisticWins">Wins</string>
+    <string name="globalStatisticLosses">Losses</string>
+    <string name="globalStatisticDraws">Draws</string>
+    <string name="globalStatisticShipsLost">Ships lost</string>
+    <string name="globalStatisticShipsDestroyed">Ships destroyed</string>
+    <string name="globalStatisticSignIn">Sign in to see global statistics.</string>
+    <string name="globalStatisticLoadFailed">Global statistics could not be loaded.</string>
+    <string name="globalStatisticEmpty">There are no players to display.</string>
+    <string name="builderTutorialOpen">Tutorial</string>
+    <string name="builderTutorialCityTitle">Build your empire</string>
+    <string name="builderTutorialIntroTitle">Build your empire</string>
+    <string name="builderTutorialIntro">Your goal is to turn a home planet into an empire and colonize a new world. Planets are divided into districts. Prospectors extract resources, industry turns them into infrastructure or rocket materials, and cities produce research for new technologies.\n\nYou plan changes on the planet. They take effect when you play the next turn from the empire overview. Numbers marked + or − show expected changes. Use the action and error lists in the top bar to check your plans.\n\nFirst task: Open your home planet, choose an empty district, and build Prospectors. The building needs %1$d infrastructure, so play turns until it is finished. Prospectors start by extracting iron from the local deposit and adding it to your stockpile. Industry uses that iron to make infrastructure for maintenance and new buildings. Later, iron and organic sediments are used to make rocket materials for colony ships.</string>
+    <string name="builderTutorialCity">Now that you have a source of iron, choose another empty district and plan an Urban Center. It needs %1$d infrastructure. Return to the empire overview and play turns until construction is finished.</string>
+    <string name="builderTutorialStartResearchTitle">Produce research</string>
+    <string name="builderTutorialStartResearch">Open your Urban Center and choose Research mode if needed. Set its research production above zero. The city converts biomass into research. Changes are planned as soon as you make them and take effect when you play the next turn from the empire overview.</string>
+    <string name="builderTutorialRocketScience">Tap research in the top bar to open the technology map. Select Rocket science, then play turns until the technology is completed. Rocket science unlocks rocket materials for industry and organic sediments for prospectors. You will need both production modes for a self-sufficient colony supply chain.</string>
+    <string name="builderTutorialSpaceTravel">Select Space travelling on the technology map. Once you have accumulated enough research, the technology completes at the end of a turn and unlocks the Expedition platform. If you are short of research, set up an Urban Center in Research mode and give it a positive production target.</string>
+    <string name="builderTutorialPlatform">Build an Expedition platform in an empty district. Keep producing infrastructure until it is finished. If you run out of space for the platform or other districts, set a Progress target in the Capitol and build up enough Progress to settle a neighboring unoccupied district.</string>
+    <string name="builderTutorialExpeditions">Open the Expedition platform and set colony ship production above zero. To build colony ships, the platform needs rocket materials on that planet. You can produce them locally, buy them in Trade, or deliver them from another planet if transport is available.</string>
+    <string name="builderTutorialMaterialsTitle">Supply the expedition</string>
+    <string name="builderTutorialMaterials">To produce rocket materials, set one Industrial district to Rocket materials and supply it with metal and organic sediments. Prospectors can extract both in different modes. Changing a district mode costs %1$d infrastructure per district. Check the forecast and error list before playing the next turn. If military production uses up your materials, reduce its target while building colony ships.</string>
+    <string name="builderTutorialColonizeTitle">Colonize the next planet</string>
+    <string name="builderTutorialColonize">Colony ships available: %1$d of %2$d. Play turns and keep the Expedition platform supplied. When you have enough colony ships at the end of a turn, they are spent automatically and a new planet appears in your empire. Tap the colony ship counter in the top bar to check the cost.</string>
+    <string name="builderTutorialFinishTitle">Your first colony</string>
+    <string name="builderTutorialFinish">You colonized %1$s.\n\nYou can also gain a planet by winning a scored online battle against another player. You enter scored battles with warships from your empire.\n\nTo build one, choose an unlocked ship type at an Expedition platform and set production of military components. The platform makes them from rocket materials. When the planet has %2$d military components, the ship joins your empire’s fleet and is available for scored battles.</string>
+    <string name="districtProduce">Produce</string>
+    <string name="achievementsTitle">Achievements</string>
+    <string name="achievementSignIn">Sign in to see your achievements.</string>
+    <string name="achievementLoadFailed">Achievements could not be loaded.</string>
+    <string name="achievementCount">%1$d / %2$d</string>
+    <string name="achievementEarned">Earned</string>
+    <string name="achievementLocked">Locked</string>
+    <string name="achievementPlayerTitle">Achievements · %1$s</string>
+    <string name="achievementEmpty">This player has no earned achievements yet.</string>
+    <string name="achievementFirstBattle">First deployment</string>
+    <string name="achievementFirstBattleDescription">Finish your first battle.</string>
+    <string name="achievementVeteran">Veteran</string>
+    <string name="achievementVeteranDescription">Finish 10 battles.</string>
+    <string name="achievementFleetCommander">Fleet commander</string>
+    <string name="achievementFleetCommanderDescription">Finish 50 battles.</string>
+    <string name="achievementFirstVictory">First victory</string>
+    <string name="achievementFirstVictoryDescription">Win your first battle.</string>
+    <string name="achievementAce">Battle ace</string>
+    <string name="achievementAceDescription">Win 10 battles.</string>
+    <string name="achievementDraw">Stalemate</string>
+    <string name="achievementDrawDescription">Finish a battle in a draw.</string>
+    <string name="achievementShipHunter">Ship hunter</string>
+    <string name="achievementShipHunterDescription">Destroy 25 enemy ships across your battles.</string>
+    <string name="achievementConqueror">Conqueror</string>
+    <string name="achievementConquerorDescription">Win a scored online battle.</string>
+    <string name="achievementDominion">Star dominion</string>
+    <string name="achievementDominionDescription">Win 5 scored online battles.</string>
+    <string name="achievementEmpireFirstTurn">First turn</string>
+    <string name="achievementEmpireFirstTurnDescription">Play your first turn in the empire.</string>
+    <string name="achievementEmpire25Turns">Empire architect</string>
+    <string name="achievementEmpire25TurnsDescription">Play 25 turns in the empire.</string>
+    <string name="achievementEmpire100Turns">Century of rule</string>
+    <string name="achievementEmpire100TurnsDescription">Play 100 turns in the empire.</string>
+    <string name="achievementEmpireSecondPlanet">A second world</string>
+    <string name="achievementEmpireSecondPlanetDescription">Own at least two planets.</string>
+    <string name="achievementEmpireRocketScience">Rocket pioneer</string>
+    <string name="achievementEmpireRocketScienceDescription">Complete Rocket science research.</string>
+    <string name="achievementEmpireSpaceTravel">Road to the stars</string>
+    <string name="achievementEmpireSpaceTravelDescription">Complete Space travelling research.</string>
+    <string name="googleSignInFailed">Google sign-in failed. Try again.</string>
 </resources>

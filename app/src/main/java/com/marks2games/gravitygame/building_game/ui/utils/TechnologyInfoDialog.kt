@@ -11,7 +11,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.Card
+import com.marks2games.gravitygame.ui.theme.ConsolePanel as Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -67,7 +67,7 @@ fun TechnologyInfoDialog(
                         Text(text = "Cost: ${technology?.cost}")
                         Spacer(Modifier.size(8.dp))
                         Icon(
-                            painter = painterResource(id = R.drawable.research_icon),
+                            painter = painterResource(id = R.drawable.research_icon_detail),
                             contentDescription = "researchIcon",
                             tint = Color.Unspecified,
                             modifier = Modifier.size(24.dp)

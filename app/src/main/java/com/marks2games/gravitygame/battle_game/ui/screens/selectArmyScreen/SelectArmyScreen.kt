@@ -16,8 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
+import com.marks2games.gravitygame.ui.theme.ConsolePanel as Card
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -31,7 +30,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -44,6 +42,8 @@ import com.marks2games.gravitygame.battle_game.ui.tutorial.TutorialViewModel
 import com.marks2games.gravitygame.battle_game.ui.utils.ShipInfoDialog
 import com.marks2games.gravitygame.battle_game.ui.screens.battleMapScreen.BattleViewModel
 import com.marks2games.gravitygame.ui.screens.settingScreen.SettingViewModel
+import com.marks2games.gravitygame.ui.theme.ConsoleBackButton
+import com.marks2games.gravitygame.ui.theme.consoleGrid
 
 @Composable
 fun SelectArmyScreen(
@@ -68,7 +68,7 @@ fun SelectArmyScreen(
     val column1Weight = 2f
     val buttonWeight = 1f
     val column3Weight = 0.5f
-    val isEnabled: Boolean = !selectArmyModel.checkArmySize(battleModel.battleMap.shipLimitOnMap)
+    val shipLimit = battleModel.battleMap.shipLimitOnMap
 
     TutorialDialog(
         tutorialModel = tutorialModel,
@@ -95,19 +95,13 @@ fun SelectArmyScreen(
     )
 
     Box(
-        modifier = modifier.fillMaxSize()
+        modifier = modifier.fillMaxSize().consoleGrid()
     ) {
-        Image(
-            painter = painterResource(id = R.drawable.select_army_background),
-            contentDescription = "Background for screen Select Army",
-            contentScale = ContentScale.FillBounds,
-            modifier = modifier.matchParentSize()
-        )
         Card (
             modifier = modifier
                 .width(IntrinsicSize.Max)
                 .align(Alignment.Center),
-            shape = RoundedCornerShape(16.dp)
+            shape = MaterialTheme.shapes.large
         ){
             Column (
                 modifier = modifier.padding(16.dp)
@@ -133,8 +127,8 @@ fun SelectArmyScreen(
                     shipType = ShipType.CRUISER,
                     selectArmyModel = selectArmyModel,
                     onRemoveButtonClick = { selectArmyModel.removeShip(ship = ShipType.CRUISER) },
-                    onAddButtonClick = { selectArmyModel.addShip(ship = ShipType.CRUISER) },
-                    isEnabled = isEnabled,
+                    onAddButtonClick = { selectArmyModel.addShip(ShipType.CRUISER, shipLimit) },
+                    isEnabled = selectArmyModel.canAdd(ShipType.CRUISER, shipLimit),
                     image = R.drawable.cruiser,
                     shipName = R.string.cruiser,
                     numberOfShip = selectArmyUiState.numberCruisers
@@ -149,8 +143,8 @@ fun SelectArmyScreen(
                     shipType = ShipType.DESTROYER,
                     selectArmyModel = selectArmyModel,
                     onRemoveButtonClick = { selectArmyModel.removeShip(ship = ShipType.DESTROYER) },
-                    onAddButtonClick = { selectArmyModel.addShip(ship = ShipType.DESTROYER) },
-                    isEnabled = isEnabled,
+                    onAddButtonClick = { selectArmyModel.addShip(ShipType.DESTROYER, shipLimit) },
+                    isEnabled = selectArmyModel.canAdd(ShipType.DESTROYER, shipLimit),
                     image = R.drawable.destroyer,
                     shipName = R.string.destroyer,
                     numberOfShip = selectArmyUiState.numberDestroyers
@@ -165,8 +159,8 @@ fun SelectArmyScreen(
                     shipType = ShipType.GHOST,
                     selectArmyModel = selectArmyModel,
                     onRemoveButtonClick = { selectArmyModel.removeShip(ship = ShipType.GHOST) },
-                    onAddButtonClick = { selectArmyModel.addShip(ship = ShipType.GHOST) },
-                    isEnabled = isEnabled,
+                    onAddButtonClick = { selectArmyModel.addShip(ShipType.GHOST, shipLimit) },
+                    isEnabled = selectArmyModel.canAdd(ShipType.GHOST, shipLimit),
                     image = R.drawable.ghost,
                     shipName = R.string.ghost,
                     numberOfShip = selectArmyUiState.numberGhosts
@@ -174,36 +168,52 @@ fun SelectArmyScreen(
 
                 HorizontalDivider()
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = modifier
-                ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.warper),
-                        contentDescription = "Warper icon",
-                        modifier = Modifier
-                            .weight(column3Weight)
-                            .size(48.dp)
+                if (selectArmyModel.isScored) {
+                    ShipRow(
+                        column3Weight = column3Weight,
+                        column1Weight = column1Weight,
+                        buttonWeight = buttonWeight,
+                        shipType = ShipType.WARPER,
+                        selectArmyModel = selectArmyModel,
+                        onRemoveButtonClick = { selectArmyModel.removeShip(ShipType.WARPER) },
+                        onAddButtonClick = { selectArmyModel.addShip(ShipType.WARPER, shipLimit) },
+                        image = R.drawable.warper,
+                        shipName = R.string.warper,
+                        numberOfShip = selectArmyUiState.numberWarpers,
+                        isEnabled = selectArmyModel.canAdd(ShipType.WARPER, shipLimit),
                     )
+                } else {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = modifier
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.warper),
+                            contentDescription = "Warper icon",
+                            modifier = Modifier
+                                .weight(column3Weight)
+                                .size(48.dp)
+                        )
 
-                    Spacer(modifier = Modifier.size(4.dp))
+                        Spacer(modifier = Modifier.size(4.dp))
 
-                    Text(
-                        text = stringResource(id = R.string.warper),
-                        modifier = Modifier
-                            .weight(column1Weight)
-                            .clickable {
-                                selectArmyModel.showShipInfoDialog(true)
-                                selectArmyModel.changeShipType(shipType = ShipType.WARPER)
-                            }
-                    )
+                        Text(
+                            text = stringResource(id = R.string.warper),
+                            modifier = Modifier
+                                .weight(column1Weight)
+                                .clickable {
+                                    selectArmyModel.showShipInfoDialog(true)
+                                    selectArmyModel.changeShipType(shipType = ShipType.WARPER)
+                                }
+                        )
 
-                    Text(
-                        text = "1",
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier
-                            .weight(buttonWeight*2 + column3Weight)
-                    )
+                        Text(
+                            text = "1",
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .weight(buttonWeight*2 + column3Weight)
+                        )
+                    }
                 }
 
                 HorizontalDivider()
@@ -222,7 +232,7 @@ fun SelectArmyScreen(
                     )
 
                     Text(
-                        text = selectArmyModel.countArmySize().toString() + "/11",
+                        text = "${selectArmyModel.countArmySize()}/$shipLimit",
                         textAlign = TextAlign.Center,
                         modifier = Modifier
                             .weight(buttonWeight*2 + column3Weight)
@@ -239,20 +249,15 @@ fun SelectArmyScreen(
             verticalAlignment = Alignment.Bottom,
             horizontalArrangement = Arrangement.SpaceBetween
         ){
-            IconButton(
+            ConsoleBackButton(
                 onClick = {
                     onBackButtonClick()
                     selectArmyModel.cleanUiStates()
-                }
-            ) {
-                Icon(
-                    painter = painterResource(id = R.drawable.undo),
-                    contentDescription = "Undo icon",
-                    tint = Color.Unspecified)
-            }
+                },
+            )
             FloatingActionButton(
                 onClick = {
-                    if (selectArmyModel.checkArmySize(battleModel.battleMap.shipLimitOnMap)) {
+                    if (selectArmyModel.confirmArmy(shipLimit)) {
                         if(selectArmyModel.isOnlineGame()){
                             onOnlineButtonClicked()
                         } else {
@@ -261,7 +266,7 @@ fun SelectArmyScreen(
                     } else {
                         Toast.makeText(
                             context,
-                            context.getString(R.string.exactArmySize),
+                            context.getString(if (selectArmyModel.isScored) R.string.scoredArmySize else R.string.exactArmySize),
                             Toast.LENGTH_SHORT
                         ).show()
                     }
@@ -338,7 +343,7 @@ private fun ShipRow(
         }
 
         Text(
-            text = numberOfShip.toString(),
+            text = selectArmyModel.shipAvailability(shipType)?.let { "$numberOfShip/$it" } ?: numberOfShip.toString(),
             textAlign = TextAlign.Center,
             modifier = Modifier
                 .weight(column3Weight)

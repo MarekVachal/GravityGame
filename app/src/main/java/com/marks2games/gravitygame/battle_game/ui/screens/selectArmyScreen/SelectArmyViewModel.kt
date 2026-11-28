@@ -1,7 +1,15 @@
 package com.marks2games.gravitygame.battle_game.ui.screens.selectArmyScreen
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.marks2games.gravitygame.battle_game.data.model.enum_class.GameType
+import com.marks2games.gravitygame.battle_game.domain.ScoredBattleRepository
+import com.marks2games.gravitygame.battle_game.domain.ScoredFleet
+import io.sentry.Sentry
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import com.marks2games.gravitygame.battle_game.data.SharedPlayerDataRepository
+import com.marks2games.gravitygame.battle_game.domain.ai.AiDifficulty
 import com.marks2games.gravitygame.core.data.model.enum_class.ShipType
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -12,7 +20,8 @@ import javax.inject.Inject
 
 @HiltViewModel
 class SelectArmyViewModel @Inject constructor(
-    private val sharedPlayerData: SharedPlayerDataRepository
+    private val sharedPlayerData: SharedPlayerDataRepository,
+    private val scoredBattles: ScoredBattleRepository,
 ): ViewModel() {
 
     private val _selectArmyUiState = MutableStateFlow(SelectArmyUiState())
@@ -22,15 +31,67 @@ class SelectArmyViewModel @Inject constructor(
         return sharedPlayerData.getIsOnline()
     }
 
-    fun checkArmySize(shipLimit: Int): Boolean = countArmySize() == shipLimit
+    private val _scoredFleet = MutableStateFlow<ScoredFleet?>(null)
+    val scoredFleet = _scoredFleet.asStateFlow()
+    val isScored: Boolean get() = sharedPlayerData.playerData.value.gameType == GameType.SCORED
 
-    fun countArmySize(): Int {
-        return selectArmyUiState.let {
-            it.value.numberCruisers +
-            it.value.numberDestroyers +
-            it.value.numberGhosts +
-            1
+    fun loadScoredFleet() {
+        _scoredFleet.value = null
+        viewModelScope.launch {
+            try {
+                _scoredFleet.value = scoredBattles.loadFleet()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Sentry.captureException(e)
+            }
         }
+    }
+
+    fun prepareAiGame(difficulty: AiDifficulty) {
+        sharedPlayerData.prepareAiBattle(difficulty)
+        sharedPlayerData.scoredSelection = null
+        cleanUiStates()
+    }
+
+    fun prepareGame(type: GameType, online: Boolean) {
+        sharedPlayerData.updateGameType(type)
+        sharedPlayerData.updateIsOnline(online)
+        sharedPlayerData.scoredSelection = null
+        cleanUiStates()
+    }
+
+    fun checkArmySize(shipLimit: Int): Boolean =
+        if (isScored) countArmySize() in 1..shipLimit else countArmySize() == shipLimit
+
+    fun countArmySize(): Int = ShipType.entries.sumOf { count(it) }
+
+    private fun count(type: ShipType): Int = _selectArmyUiState.value.let {
+        when (type) {
+            ShipType.CRUISER -> it.numberCruisers
+            ShipType.DESTROYER -> it.numberDestroyers
+            ShipType.GHOST -> it.numberGhosts
+            ShipType.WARPER -> if (isScored) it.numberWarpers else 1
+        }
+    }
+
+    fun shipAvailability(type: ShipType): Int? =
+        if (isScored) _scoredFleet.value?.ships?.values?.count { it == type } ?: 0 else null
+
+    fun canAdd(type: ShipType, shipLimit: Int): Boolean =
+        countArmySize() < shipLimit && (shipAvailability(type)?.let { count(type) < it } ?: true)
+
+    fun confirmArmy(shipLimit: Int): Boolean {
+        if (!checkArmySize(shipLimit)) return false
+        if (!isScored) return true
+        val fleet = _scoredFleet.value ?: return false
+        val selected = ShipType.entries.flatMap { type ->
+            val ships = fleet.ships.entries.filter { it.value == type }
+            if (ships.size < count(type)) return false
+            ships.take(count(type))
+        }.associate { it.key to it.value }
+        sharedPlayerData.scoredSelection = fleet.copy(ships = selected)
+        return true
     }
 
     fun changeShipType(shipType: ShipType){
@@ -39,51 +100,22 @@ class SelectArmyViewModel @Inject constructor(
         }
     }
 
-    fun addShip(ship: ShipType){
-        when(ship){
-            ShipType.CRUISER -> {
-                val numberShips = selectArmyUiState.value.numberCruisers.inc()
-                _selectArmyUiState.update { state ->
-                    state.copy(numberCruisers = numberShips)
-                }
-            }
-            ShipType.DESTROYER -> {
-                val numberShips = selectArmyUiState.value.numberDestroyers.inc()
-                _selectArmyUiState.update { state ->
-                    state.copy(numberDestroyers = numberShips)
-                }
-            }
-            ShipType.GHOST -> {
-                val numberShips = selectArmyUiState.value.numberGhosts.inc()
-                _selectArmyUiState.update { state ->
-                    state.copy(numberGhosts = numberShips)
-                }
-            }
-            else -> {}
-        }
+    fun addShip(ship: ShipType, shipLimit: Int) {
+        if (canAdd(ship, shipLimit)) changeCount(ship, 1)
     }
 
-    fun removeShip(ship: ShipType){
-        when(ship){
-            ShipType.CRUISER -> {
-                val numberShips = selectArmyUiState.value.numberCruisers.dec()
-                _selectArmyUiState.update { state ->
-                    state.copy(numberCruisers = numberShips)
-                }
+    fun removeShip(ship: ShipType) {
+        if (count(ship) > 0 && (ship != ShipType.WARPER || isScored)) changeCount(ship, -1)
+    }
+
+    private fun changeCount(ship: ShipType, amount: Int) {
+        _selectArmyUiState.update { state ->
+            when (ship) {
+                ShipType.CRUISER -> state.copy(numberCruisers = state.numberCruisers + amount)
+                ShipType.DESTROYER -> state.copy(numberDestroyers = state.numberDestroyers + amount)
+                ShipType.GHOST -> state.copy(numberGhosts = state.numberGhosts + amount)
+                ShipType.WARPER -> state.copy(numberWarpers = state.numberWarpers + amount)
             }
-            ShipType.DESTROYER -> {
-                val numberShips = selectArmyUiState.value.numberDestroyers.dec()
-                _selectArmyUiState.update { state ->
-                    state.copy(numberDestroyers = numberShips)
-                }
-            }
-            ShipType.GHOST -> {
-                val numberShips = selectArmyUiState.value.numberGhosts.dec()
-                _selectArmyUiState.update { state ->
-                    state.copy(numberGhosts = numberShips)
-                }
-            }
-            else -> {}
         }
     }
 
@@ -98,7 +130,8 @@ class SelectArmyViewModel @Inject constructor(
             state.copy(
                 numberCruisers = 0,
                 numberDestroyers = 0,
-                numberGhosts = 0
+                numberGhosts = 0,
+                numberWarpers = 0,
             )
         }
     }

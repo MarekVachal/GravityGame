@@ -13,16 +13,22 @@ import com.marks2games.gravitygame.battle_game.data.model.enum_class.EndOfGameTy
 import com.marks2games.gravitygame.battle_game.data.model.enum_class.Players
 import com.marks2games.gravitygame.battle_game.domain.BattleEngine
 import com.marks2games.gravitygame.battle_game.domain.Battlefield
-import com.marks2games.gravitygame.battle_game.domain.turn.BattleClock
 import com.marks2games.gravitygame.battle_game.domain.turn.BattleTurnCoordinator
+import com.marks2games.gravitygame.battle_game.domain.turn.BattleTurnPhase
 import com.marks2games.gravitygame.battle_game.ui.maps.BattleMap
 import com.marks2games.gravitygame.battle_game.ui.maps.TinyMap
 import com.marks2games.gravitygame.battle_game.ui.screens.selectArmyScreen.SelectArmyUiState
+import com.marks2games.gravitygame.battle_game.ui.utils.timer.TurnTimer
 import com.marks2games.gravitygame.core.data.model.enum_class.ShipType
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import com.marks2games.gravitygame.core.data.model.Cruiser
+import com.marks2games.gravitygame.core.data.model.Destroyer
+import com.marks2games.gravitygame.core.data.model.Ghost
+import com.marks2games.gravitygame.core.data.model.Warper
+import com.marks2games.gravitygame.battle_game.data.model.enum_class.GameType
 import javax.inject.Inject
 
 @HiltViewModel
@@ -34,8 +40,7 @@ class BattleViewModel @Inject constructor(
 
     private val _movementUiState = MutableStateFlow(MovementUiState())
     val movementUiState = _movementUiState.asStateFlow()
-    val locationListUiState = engine.locationList
-    val movementRecord = engine.movementRecord
+    val battleSnapshot = engine.snapshot
     val turnState = turnCoordinator.state
     var battleMap: BattleMap = sharedPlayerModel.getBattleMap()
         private set
@@ -64,7 +69,19 @@ class BattleViewModel @Inject constructor(
         )
     }
 
-    private fun createArmyList(selectArmyUiState: SelectArmyUiState) {
+    fun createArmyList(selectArmyUiState: SelectArmyUiState) {
+        if (sharedPlayerModel.getIsOnline() && sharedPlayerModel.playerData.value.gameType == GameType.SCORED) {
+            val selected = checkNotNull(sharedPlayerModel.scoredSelection)
+            engine.createArmy(getPlayer(), selected.ships.map { (id, type) ->
+                when (type) {
+                    ShipType.CRUISER -> Cruiser(id)
+                    ShipType.DESTROYER -> Destroyer(id)
+                    ShipType.GHOST -> Ghost(id)
+                    ShipType.WARPER -> Warper(id)
+                }
+            })
+            return
+        }
         engine.createArmy(
             player = getPlayer(),
             cruisers = selectArmyUiState.numberCruisers,
@@ -73,7 +90,7 @@ class BattleViewModel @Inject constructor(
         )
     }
 
-    suspend fun runBattle(army: SelectArmyUiState, timer: BattleClock) {
+    suspend fun runBattle(army: SelectArmyUiState, timer: TurnTimer) {
         _movementUiState.update {
             it.copy(showCapitulateInfoDialog = false, showEndOfGameDialog = true)
         }
@@ -92,18 +109,17 @@ class BattleViewModel @Inject constructor(
 
     fun capitulate() = turnCoordinator.capitulate()
 
+    fun retrySaveResult() = turnCoordinator.retrySaveResult()
+
 
     fun getPlayer(): Players {
         return sharedPlayerModel.getPlayer()
     }
 
-    fun isMyLocation(location: Int): Boolean?{
-        val locationOwner = locationListUiState.value.locationList[location].owner.value
-        return when(locationOwner){
-            sharedPlayerModel.playerData.value.player -> true
-            sharedPlayerModel.playerData.value.opponent -> false
-            else -> null
-        }
+    fun isMyLocation(owner: Players): Boolean? = when (owner) {
+        sharedPlayerModel.playerData.value.player -> true
+        sharedPlayerModel.playerData.value.opponent -> false
+        else -> null
     }
 
     fun isOnlineGame(isOnline: Boolean) {
@@ -111,7 +127,7 @@ class BattleViewModel @Inject constructor(
     }
 
     fun onDragStart(offset: Offset, location: Int) {
-        if (engine.canStartMove(location)) {
+        if (turnState.value.phase == BattleTurnPhase.READY && engine.canStartMove(location)) {
             val correctionSize = battleMap.planetSize.value
             val rect = movementUiState.value.mapBoxCoordinates[location]
             val correctionY = (rect?.top ?: 0.0f) - correctionSize
@@ -262,12 +278,12 @@ class BattleViewModel @Inject constructor(
     }
 
     fun initializeLocationDialogValues() {
-        val location = locationListUiState.value.locationList[movementUiState.value.locationForInfo]
+        val location = battleSnapshot.value.locations[movementUiState.value.locationForInfo]
         val cruiserOnPosition = location.countShipsByType(ShipType.CRUISER)
         val destroyerOnPosition = location.countShipsByType(ShipType.DESTROYER)
         val ghostOnPosition = location.countShipsByType(ShipType.GHOST)
         val warperOnPosition = location.countShipsByType(ShipType.WARPER)
-        val acceptableLost = location.myAcceptableLost.intValue.toFloat()
+        val acceptableLost = location.myAcceptableLost.toFloat()
         _movementUiState.update { state ->
             state.copy(acceptableLost = acceptableLost,
                 cruiserOnPosition = cruiserOnPosition,
@@ -290,7 +306,7 @@ class BattleViewModel @Inject constructor(
         var ghostOnPosition = 0
         var warperOnPosition = 0
         movementUiState.value.endPosition?.let {
-            val location = locationListUiState.value.locationList[it]
+            val location = battleSnapshot.value.locations[it]
             cruiserOnPosition = location.countShipsByType(ShipType.CRUISER)
             destroyerOnPosition = location.countShipsByType(ShipType.DESTROYER)
             ghostOnPosition = location.countShipsByType(ShipType.GHOST)
@@ -302,7 +318,7 @@ class BattleViewModel @Inject constructor(
         var ghostToMove = 0
         var warperToMove = 0
         movementUiState.value.startPosition?.let {
-            val location = locationListUiState.value.locationList[it]
+            val location = battleSnapshot.value.locations[it]
             cruiserToMove = location.countMovableShips(ShipType.CRUISER)
             destroyerToMove = location.countMovableShips(ShipType.DESTROYER)
             ghostToMove = location.countMovableShips(ShipType.GHOST)
@@ -310,7 +326,7 @@ class BattleViewModel @Inject constructor(
         }
 
         val acceptableLost = movementUiState.value.endPosition?.let {
-            locationListUiState.value.locationList[it].myAcceptableLost.intValue.toFloat()
+            battleSnapshot.value.locations[it].myAcceptableLost.toFloat()
         } ?: 1.0f
 
         _movementUiState.update { state ->
@@ -328,7 +344,7 @@ class BattleViewModel @Inject constructor(
     }
 
     fun checkToShowBattleInfo(location: Int) {
-        if (locationListUiState.value.locationList[location].wasBattleHere.value) {
+        if (battleSnapshot.value.locations[location].wasBattleHere) {
             showBattleInfo(location = location, toShow = true)
         } else {
             return
@@ -429,38 +445,6 @@ class BattleViewModel @Inject constructor(
         }
     }
 
-    fun getNumberShipsForRecord(
-        shipType: ShipType,
-        location1: Int,
-        location2: Int,
-        isMyRecord: Boolean
-    ): Int {
-        val listOfMove =
-            if (isMyRecord) {
-                movementRecord.value.movementRecordOfTurn.flatMap { map -> map.filter { it.value == location2 || it.value == location1 }.keys }
-            } else {
-                movementRecord.value.enemyRecord.filter {
-                    (it.currentPosition == location2 && it.currentPosition != it.startingPosition) ||
-                            (it.currentPosition == location1 && it.currentPosition != it.startingPosition)
-                }
-            }
-        val shipListLocation2 = if (isMyRecord) {
-            locationListUiState.value.locationList[location2].myShipList
-        } else {
-            movementRecord.value.enemyRecord.filter { it.currentPosition == location2 || it.startingPosition == location2 }
-        }
-        val size2 =
-            shipListLocation2.filter { ship -> ship in listOfMove && ship.type == shipType && ship.currentPosition == location2 && ship.startingPosition == location1 }.size
-        val shipListLocation1 = if (isMyRecord) {
-            locationListUiState.value.locationList[location1].myShipList
-        } else {
-            movementRecord.value.enemyRecord.filter { it.currentPosition == location1 || it.startingPosition == location1 }
-        }
-        val size1 =
-            shipListLocation1.filter { ship -> ship in listOfMove && ship.type == shipType && ship.currentPosition == location1 && ship.startingPosition == location2 }.size
-        return size1 + size2
-    }
-
     private fun changeWarperPresent(isPresent: Boolean) {
         _movementUiState.update { state ->
             state.copy(isWarperPresent = isPresent)
@@ -474,6 +458,7 @@ class BattleViewModel @Inject constructor(
     }
 
     fun attack() {
+        if (turnState.value.phase != BattleTurnPhase.READY) return
         val state = movementUiState.value
         val start = state.startPosition ?: return
         val destination = state.endPosition ?: return
@@ -492,7 +477,9 @@ class BattleViewModel @Inject constructor(
         changeWarperPresent(isPresent = false)
     }
 
-    fun undoAttack() = engine.undoLastMove()
+    fun undoAttack() {
+        if (turnState.value.phase == BattleTurnPhase.READY) engine.undoLastMove()
+    }
 
     private fun changeAcceptableLost(position: Int) {
         engine.setAcceptableLoss(position, movementUiState.value.acceptableLost.toInt())
@@ -545,20 +532,6 @@ class BattleViewModel @Inject constructor(
                 state.copy(endPosition = position)
             }
         }
-    }
-
-    fun getNumberOfShip(
-        location: Int?,
-        shipType: ShipType,
-        isForEnemy: Boolean = false
-    ): Int {
-        return location?.let {
-            if (!isForEnemy) {
-                locationListUiState.value.locationList[it].countShipsByType(shipType = shipType)
-            } else {
-                locationListUiState.value.locationList[it].countEnemyShipsByType(shipType = shipType)
-            }
-        } ?: 0
     }
 
     private fun cleanMovingShip() {

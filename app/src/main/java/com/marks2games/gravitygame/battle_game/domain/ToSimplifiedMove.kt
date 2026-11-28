@@ -9,7 +9,7 @@ fun List<Location>.toSimplifiedMove(): SimplifiedMove {
     val acceptableLostList = this.map { location ->
         AcceptableLost(
             locationId = location.id,
-            lostValue = location.myAcceptableLost.intValue
+            lostValue = location.myAcceptableLost
         )
     }
 

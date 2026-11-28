@@ -2,14 +2,16 @@ package com.marks2games.gravitygame.core.data.di
 
 import android.content.Context
 import android.content.SharedPreferences
-import androidx.room.Room
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.firestore.FirebaseFirestore
 import com.marks2games.gravitygame.battle_game.data.BattleGameRepositoryFactory
+import com.marks2games.gravitygame.battle_game.data.FirestoreBattleHistoryRepository
+import com.marks2games.gravitygame.battle_game.domain.BattleHistoryRepository
+import com.marks2games.gravitygame.battle_game.domain.ScoredBattleRepository
+import com.marks2games.gravitygame.battle_game.data.FirebaseMatchmakingRepository
+import com.marks2games.gravitygame.battle_game.domain.MatchmakingRepository
 import com.marks2games.gravitygame.battle_game.data.SharedPlayerDataRepository
-import com.marks2games.gravitygame.battle_game.data.room_database.AppDatabase
-import com.marks2games.gravitygame.battle_game.data.room_database.BattleRepository
 import com.marks2games.gravitygame.building_game.data.repository.EmpireRepositoryImpl
 import com.marks2games.gravitygame.building_game.domain.repository.EmpireRepository
 import com.marks2games.gravitygame.building_game.domain.usecase.utils.CreateNewEmpireUseCase
@@ -90,11 +92,13 @@ object AppModule {
     }
 
     @Provides
-    @Singleton
-    fun provideBattleRepository(@ApplicationContext context: Context): BattleRepository {
-        val database = Room.databaseBuilder(context, AppDatabase::class.java, "battle_results.db").build()
-        return BattleRepository(database.battleResultDao())
-    }
+    fun provideBattleHistoryRepository(repository: FirestoreBattleHistoryRepository): BattleHistoryRepository = repository
+
+    @Provides
+    fun provideScoredBattleRepository(repository: FirestoreBattleHistoryRepository): ScoredBattleRepository = repository
+
+    @Provides
+    fun provideMatchmakingRepository(repository: FirebaseMatchmakingRepository): MatchmakingRepository = repository
 
     @Provides
     @Singleton

@@ -18,10 +18,7 @@ import com.marks2games.gravitygame.building_game.domain.usecase.technology.Apply
 import com.marks2games.gravitygame.building_game.domain.usecase.technology.ApplySynergyUseCase
 import com.marks2games.gravitygame.core.domain.error.ProduceInfraResult
 import javax.inject.Inject
-import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.ceil
-import kotlin.math.floor
 
 data class ProductionWithBonus(val base: Int, val bonus: Int)
 
@@ -30,116 +27,63 @@ class ProduceInfrastructureUseCase @Inject constructor(
     private val applyDiversity: ApplyDiversityTechnologyUseCase,
     private val applySynergy: ApplySynergyUseCase
 ){
-    operator fun invoke(planet: Planet, actions: List<Action>, isPlanning: Boolean, technologies: List<Technology>): ProduceInfraResult {
+    operator fun invoke(
+        planet: Planet,
+        actions: List<Action>,
+        isPlanning: Boolean,
+        technologies: List<Technology>,
+        onDistrictProduction: ((districtId: Int, produced: Int, baseUsed: Int) -> Unit)? = null,
+    ): ProduceInfraResult {
         val capitolDistrict = planet.districts.filterIsInstance<District.Capitol>().first()
         val capitolResources = capitolDistrict.generateResources()
         val planetMetals = planet.planetMetal
         val possibleInfraProducedByCapitol = capitolResources.produced[Resource.INFRASTRUCTURE] ?: 0
         val infraProducedByCapitol = min(possibleInfraProducedByCapitol, planetMetals)
         Log.d("ProduceInfra", "Infra produced by capitol: $infraProducedByCapitol")
-        val industrialDistricts = planet.districts
-            .filterIsInstance<District.Industrial>()
-            .filter { it.mode == IndustrialMode.INFRASTRUCTURE && it.isWorking }
-        if(industrialDistricts.isEmpty() || planet.infrastructureSetting == InfrastructureSetting.NOTHING){
-            return ProduceInfraResult.Success(infraProducedByCapitol, planet.metal, planetMetals - infraProducedByCapitol)
+        val industrialDistricts = planet.districts.filterIsInstance<District.Industrial>().filter {
+            it.mode == IndustrialMode.INFRASTRUCTURE && it.isWorking &&
+                (it.infrastructureSetting ?: planet.infrastructureSetting) != InfrastructureSetting.NOTHING
         }
-        val industrialProductions: List<ProductionWithBonus> = industrialDistricts.map { district ->
-            val baseProduction = district.generateResources().produced[Resource.INFRASTRUCTURE] ?: 0
-            val synergyBonus = applySynergy.invoke(
-                resource = Resource.INFRASTRUCTURE,
-                districtId = district.districtId,
-                planet = planet,
-                technology = TechnologyEnum.INDUSTRIAL_SYNERGY,
-                technologies = technologies
+        val availableMetal = planet.metal.coerceAtLeast(0)
+        val remainingDeposit = planetMetals - infraProducedByCapitol
+        val rate = industrialDistricts.firstOrNull()?.generateResources()
+            ?: return ProduceInfraResult.Success(infraProducedByCapitol, availableMetal, remainingDeposit)
+        val units = rate.produced[Resource.INFRASTRUCTURE] ?: 0
+        val metalRate = rate.consumed[Resource.METAL] ?: 0
+        val baseBudget = when {
+            units <= 0 -> 0
+            metalRate <= 0 -> Int.MAX_VALUE
+            else -> (availableMetal.toLong() * units / metalRate).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        }
+        val (infraNeeded, totalNeeded) = infraNeeded(planet, actions, maintenanceCost, capitolResources)
+        val production = allocateIndustrialProduction(
+            districts = industrialDistricts.map { district ->
+                IndustrialCapacity(
+                    base = district.generateResources().produced[Resource.INFRASTRUCTURE] ?: 0,
+                    bonus = applySynergy(Resource.INFRASTRUCTURE, district.districtId, planet, TechnologyEnum.INDUSTRIAL_SYNERGY, technologies),
+                    maximum = (district.infrastructureSetting ?: planet.infrastructureSetting) == InfrastructureSetting.MAXIMUM,
+                )
+            },
+            baseBudget = baseBudget,
+            demand = (totalNeeded - infraProducedByCapitol).coerceAtLeast(0),
+            diversity = applyDiversity(technologies, DistrictEnum.INDUSTRIAL, planet),
+            onAllocation = onDistrictProduction?.let { report ->
+                { index, produced, baseUsed -> report(industrialDistricts[index].districtId, produced, baseUsed) }
+            },
+        )
+
+        val metalUsed = if (units > 0 && metalRate > 0) {
+            ((production.baseUsed.toLong() * metalRate + units - 1) / units).toInt()
+        } else 0
+        val produced = infraProducedByCapitol + production.produced
+        val result = ProduceInfraResult.Success(produced, availableMetal - metalUsed, remainingDeposit)
+        return if (isPlanning && produced < infraNeeded) {
+            ProduceInfraResult.FailureWihSuccess(
+                success = result.copy(newInfra = infraNeeded),
+                error = ProduceInfraResult.Error.MissingInfra(infraNeeded - produced),
             )
-            ProductionWithBonus(baseProduction, synergyBonus)
-        }
-
-        val totalBaseProduction = industrialProductions.sumOf { it.base }
-
-
-        val industrialDistrict = industrialDistricts.firstOrNull() ?: return ProduceInfraResult.Error.NoIndustrialsProducingInfra
-        val industrialResources = industrialDistrict.generateResources()
-        val productionRate = industrialResources.produced[Resource.INFRASTRUCTURE] ?: 0
-        val consumptionRate = industrialResources.consumed[Resource.METAL] ?: 0
-
-        val productionCappedByConsumedResource = min(totalBaseProduction, floor((planet.metal.toDouble() / consumptionRate) * productionRate).toInt())
-        val totalSynergyBonus = industrialProductions.sumOf { it.bonus }
-        val diversityCoefficient = applyDiversity.invoke(technologies, DistrictEnum.INDUSTRIAL, planet)
-        val maxProduction = floor((productionCappedByConsumedResource + totalSynergyBonus) * diversityCoefficient).toInt() + infraProducedByCapitol
-
-        val infraUsageResult = infraNeeded(planet, actions, maintenanceCost, capitolResources)
-        val infraNeeded = infraUsageResult.first
-        val totalNeededInfra = infraUsageResult.second
-
-        Log.d("ProduceInfra", "Total infra needed: $totalNeededInfra (infraNeeded=$infraNeeded)")
-
-        return if(planet.infrastructureSetting == InfrastructureSetting.USAGE){
-            val realProduction = max(min(totalNeededInfra, maxProduction), infraProducedByCapitol)
-            val baseProduction = floor(((realProduction/diversityCoefficient) - totalSynergyBonus) - infraProducedByCapitol).toInt()
-            val cappedBaseProduction = if(realProduction == infraProducedByCapitol) {
-                0
-            } else if (baseProduction < 0){
-                0
-            } else {
-                baseProduction
-            }
-            val metalConsumption = ceil((cappedBaseProduction.toDouble() / productionRate) * consumptionRate).toInt()
-            Log.d("ProduceInfra", "USAGE setting: realProduction=$realProduction, metalConsumption=$metalConsumption")
-            if(infraNeeded <= maxProduction){
-                Log.d("ProduceInfra", "USAGE: All infra needs met")
-                ProduceInfraResult.Success(
-                    realProduction,
-                    planet.metal - metalConsumption,
-                    planetMetals - infraProducedByCapitol
-                )
-            } else if (isPlanning){
-                Log.d("ProduceInfra", "USAGE: Planning mode, not enough infra")
-                val cappedPlanningBase = (infraNeeded - infraProducedByCapitol + totalSynergyBonus).toFloat() / diversityCoefficient
-                val planningConsumption = ((cappedPlanningBase / productionRate) * consumptionRate).toInt()
-                ProduceInfraResult.FailureWihSuccess(
-                    success = ProduceInfraResult.Success(
-                        infraNeeded,
-                        planet.metal - planningConsumption,
-                        planetMetals - infraProducedByCapitol
-                    ),
-                    error = ProduceInfraResult.Error.MissingInfra(
-                        infraNeeded - maxProduction
-                    )
-                )
-            } else {
-                Log.d("ProduceInfra", "USAGE: Not enough infra, but there is a new turn")
-                ProduceInfraResult.Success(
-                    realProduction,
-                    planet.metal - metalConsumption,
-                    planetMetals - infraProducedByCapitol
-                )
-            }
         } else {
-            Log.d("ProduceInfra", "Maximum setting")
-            val metalUsed = ((totalBaseProduction / productionRate) * consumptionRate)
-            if(infraNeeded > maxProduction && isPlanning){
-                Log.d("ProduceInfra", "Planning mode: Not enough infra, fallback success")
-                val cappedPlanningBase = (infraNeeded - infraProducedByCapitol).toFloat()
-                val planningConsumption = ceil((cappedPlanningBase / productionRate) * consumptionRate).toInt()
-                ProduceInfraResult.FailureWihSuccess(
-                    success = ProduceInfraResult.Success(
-                        infraNeeded,
-                        planet.metal - planningConsumption,
-                        planetMetals - infraProducedByCapitol
-                    ),
-                    error = ProduceInfraResult.Error.MissingInfra(
-                        infraNeeded - maxProduction
-                    )
-                )
-            } else {
-                Log.d("ProduceInfra", "Success with maxProduction=$maxProduction, metalUsed=$metalUsed")
-                ProduceInfraResult.Success(
-                    maxProduction,
-                    planet.metal - metalUsed,
-                    planetMetals - infraProducedByCapitol
-                )
-            }
+            result
         }
     }
 }

@@ -5,6 +5,7 @@ import com.marks2games.gravitygame.battle_game.data.model.enum_class.BattleMapEn
 import com.marks2games.gravitygame.battle_game.data.model.enum_class.BattleResultEnum
 import com.marks2games.gravitygame.battle_game.data.model.enum_class.GameType
 import com.marks2games.gravitygame.battle_game.data.model.enum_class.Players
+import com.marks2games.gravitygame.battle_game.domain.ai.AiDifficulty
 
 data class PlayerData(
     val player: Players = Players.PLAYER1,
@@ -13,5 +14,6 @@ data class PlayerData(
     val battleMap: BattleMapEnum = BattleMapEnum.TINY,
     val gameType: GameType = GameType.FREE,
     val isOnline: Boolean = false,
-    val roomRef: DatabaseReference? = null
+    val roomRef: DatabaseReference? = null,
+    val aiDifficulty: AiDifficulty = AiDifficulty.MEDIUM
 )

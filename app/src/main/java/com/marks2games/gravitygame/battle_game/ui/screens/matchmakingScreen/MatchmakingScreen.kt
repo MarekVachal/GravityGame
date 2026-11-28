@@ -1,22 +1,24 @@
 package com.marks2games.gravitygame.battle_game.ui.screens.matchmakingScreen
 
 import android.content.Context
-import android.util.Log
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.material3.Button
+import com.marks2games.gravitygame.ui.theme.ConsoleButton as Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
+import com.marks2games.gravitygame.ui.theme.ConsolePanel as Card
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import com.marks2games.gravitygame.ui.theme.ConsoleOutlinedButton as OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -27,6 +29,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.marks2games.gravitygame.R
+import com.marks2games.gravitygame.ui.theme.ConsoleBackButton
 import com.marks2games.gravitygame.battle_game.ui.utils.timer.TimerViewModel
 import com.marks2games.gravitygame.core.ui.utils.SignInDialog
 import com.marks2games.gravitygame.core.ui.utils.ProgressIndicator
@@ -45,35 +48,42 @@ fun MatchmakingScreen(
     context: Context,
     roomId: String?
 ){
-    val matchmakingUiStates by matchmakingModel.matchmakingUiStates.collectAsState()
+    val phase by matchmakingModel.phase.collectAsState()
     val timerUiState by timerModel.timerUiState.collectAsState()
+    val leaveScreen = {
+        matchmakingModel.leave()
+        onBackMainMenuScreen()
+    }
 
     LaunchedEffect(roomId) {
-        Log.d("FCM", "Room id in MatchmakingScreen: $roomId")
-        if(matchmakingModel.getRoomRef() == null){
-            Log.d("FCM", "Room ref MatchmakingScreen: ${matchmakingModel.getRoomRef()}")
-            if(!roomId.isNullOrEmpty()){
-                matchmakingModel.restoreGameSession(roomId)
-                matchmakingModel.handleRoomStateAfterNotification(context)
-            }
+        timerModel.cancelTimer()
+        matchmakingModel.open(roomId)
+    }
+
+    val waitingForConfirmation = phase == MatchmakingPhase.WAITING_FOR_CONFIRMATION
+    DisposableEffect(timerModel, waitingForConfirmation) {
+        if (waitingForConfirmation) {
+            timerModel.makeTimer(MatchmakingViewModel.CONFIRMATION_SECONDS) {}
+        }
+        onDispose { if (waitingForConfirmation) timerModel.stopTimer() }
+    }
+
+    LaunchedEffect(phase) {
+        if (phase == MatchmakingPhase.CONFIRMED && matchmakingModel.takeConfirmedMatch()) {
+            onMatchConfirmed()
         }
     }
 
-    LaunchedEffect (Unit) {
-        if(roomId.isNullOrEmpty()) {
-            matchmakingModel.showProgressIndicator(toShow = true)
-            matchmakingModel.opponentFound(isFound = false)
-            matchmakingModel.waitingForConfirmation(false)
-            matchmakingModel.showSignInDialog(false)
-            matchmakingModel.startMatchmaking(context = context)
-            timerModel.cancelTimer()
-        }
+    DisposableEffect(matchmakingModel) {
+        onDispose { matchmakingModel.leave() }
     }
+
+    BackHandler(onBack = leaveScreen)
 
     SignInDialog(
         modifier = modifier,
-        toShow = matchmakingUiStates.toShowSignInDialog,
-        backToMainMenu = onBackMainMenuScreen,
+        toShow = phase == MatchmakingPhase.SIGN_IN,
+        backToMainMenu = leaveScreen,
         mainMenuModel = mainMenuModel,
         context = context
     )
@@ -91,11 +101,13 @@ fun MatchmakingScreen(
 
     ProgressIndicator(
         modifier = modifier,
-        toShow = matchmakingUiStates.toShow,
+        toShow = phase == MatchmakingPhase.SEARCHING ||
+            phase == MatchmakingPhase.SUBMITTING_CONFIRMATION ||
+            phase == MatchmakingPhase.WAITING_FOR_CONFIRMATION,
         type = ProgressIndicatorType.WAITING_FOR_OPPONENT
     )
 
-    if(timerUiState.isRunning){
+    if (phase == MatchmakingPhase.WAITING_FOR_CONFIRMATION && timerUiState.isRunning) {
         Row(
             verticalAlignment = Alignment.Top,
             horizontalArrangement = Arrangement.SpaceBetween
@@ -113,15 +125,9 @@ fun MatchmakingScreen(
         }
     }
 
-    if(matchmakingUiStates.opponentFound && !matchmakingUiStates.toShow){
+    if (phase == MatchmakingPhase.MATCH_FOUND) {
         OutlinedButton(
-            onClick = {
-                matchmakingModel.confirmPresence(
-                    onMatchConfirmed = onMatchConfirmed,
-                    timerModel = timerModel,
-                    context = context
-                )
-            },
+            onClick = matchmakingModel::confirmPresence,
             modifier = modifier
                 .fillMaxSize()
                 .wrapContentSize(),
@@ -138,26 +144,20 @@ fun MatchmakingScreen(
         }
     }
 
-    if(matchmakingUiStates.waitingListener != null){
-        Row (
-            modifier = modifier
-                .fillMaxSize()
-                .padding(end = 16.dp, bottom = 16.dp),
-            horizontalArrangement = Arrangement.End,
-            verticalAlignment = Alignment.Bottom,
-
-        ){
-            Button(
-                onClick = {
-                    matchmakingModel.cancelMatchmaking()
-                    onBackMainMenuScreen()
+    if (phase == MatchmakingPhase.FAILED) {
+        Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(stringResource(R.string.matchmakingFailed))
+                Button(onClick = { matchmakingModel.open(roomId) }) {
+                    Text(stringResource(R.string.matchmakingRetry))
                 }
-            ) {
-                Text(
-                    text = stringResource(R.string.cancel)
-                )
             }
         }
+    }
 
+    if (phase in setOf(MatchmakingPhase.SEARCHING, MatchmakingPhase.WAITING_FOR_CONFIRMATION, MatchmakingPhase.FAILED)) {
+        Box(modifier = modifier.fillMaxSize().padding(16.dp)) {
+            ConsoleBackButton(onClick = leaveScreen, modifier = Modifier.align(Alignment.BottomStart))
+        }
     }
 }

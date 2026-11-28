@@ -10,6 +10,7 @@ import com.marks2games.gravitygame.building_game.data.model.SmallPlanet
 import com.marks2games.gravitygame.building_game.domain.repository.EmpireRepository
 import com.marks2games.gravitygame.building_game.domain.usecase.utils.CreateNewEmpireUseCase
 import io.sentry.Sentry
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -45,6 +46,8 @@ class EmpireRepositoryImpl @Inject constructor(
                 updateEmpire(empireDoc, newEmpire)
                 return newEmpire
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Sentry.captureException(e)
         }
@@ -71,19 +74,16 @@ class EmpireRepositoryImpl @Inject constructor(
     private suspend fun updateEmpire(empireDoc: DocumentReference, empire: Empire) {
         try {
             Log.d("Firebase", "Updating empire: ${empire.toMap()}")
-            empireDoc.set(empire.toMap()).await()
             val planetsCollection = empireDoc.collection("planets")
-            coroutineScope {
-                empire.planets.map { planet ->
-                    async {
-                        planetsCollection
-                            .document(planet.id.toString())
-                            .set(planet.toMap())
-                            .await()
-                    }
-                }.awaitAll()
+            val batch = firestore.batch()
+            batch.set(empireDoc, empire.toMap())
+            empire.planets.forEach { planet ->
+                batch.set(planetsCollection.document(planet.id.toString()), planet.toMap())
             }
+            batch.commit().await()
             Log.d("Firebase", "Empire updated successfully.")
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Sentry.captureException(e)
         }
@@ -113,6 +113,8 @@ class EmpireRepositoryImpl @Inject constructor(
 
             empireDoc.delete().await()
             Log.d("Firebase", "Empire and all its planets deleted successfully.")
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Sentry.captureException(e)
         }
@@ -127,6 +129,8 @@ class EmpireRepositoryImpl @Inject constructor(
                 .delete()
                 .await()
             Log.d("Firebase", "Planet $planetId deleted successfully.")
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Sentry.captureException(e)
         }

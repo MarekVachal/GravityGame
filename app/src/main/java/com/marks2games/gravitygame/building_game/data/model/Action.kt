@@ -77,28 +77,30 @@ sealed class Action {
             override val planetId: Int,
             override val id: String = UUID.randomUUID().toString(),
             override val name: Int = R.string.infrastructureProductionName,
-            override val type: ActionEnum = ActionEnum.INFRA_ACTION
+            override val type: ActionEnum = ActionEnum.INFRA_ACTION,
+            val districtId: Int? = null,
         ) : SetProduction() {
             override fun toMap(): Map<String, Any> = mapOf(
                 "type" to type.name,
                 "id" to id,
                 "value" to setting.name,
                 "planetId" to planetId
-            )
+            ) + (districtId?.let { mapOf("districtId" to it) } ?: emptyMap())
         }
         data class RocketMaterialsProduction(
             override val setting: RocketMaterialsSetting,
             override val planetId: Int,
             override val id: String = UUID.randomUUID().toString(),
             override val name: Int = R.string.rocketMaterialsProductionName,
-            override val type: ActionEnum = ActionEnum.ROCKET_MATERIALS_ACTION
+            override val type: ActionEnum = ActionEnum.ROCKET_MATERIALS_ACTION,
+            val districtId: Int? = null,
         ) : SetProduction(){
             override fun toMap(): Map<String, Any> = mapOf(
                 "type" to type.name,
                 "id" to id,
                 "value" to setting.name,
                 "planetId" to planetId
-            )
+            ) + (districtId?.let { mapOf("districtId" to it) } ?: emptyMap())
         }
         data class ShipTypeBuild(
             override val setting: ShipType,
@@ -173,7 +175,7 @@ sealed class Action {
         override val planetId: Int,
         override val id: String = UUID.randomUUID().toString(),
         override val name: Int = R.string.tradeName,
-        override val setting: Trade,
+        override val setting: TradeOrder,
         override val type: ActionEnum = ActionEnum.TRADE_ACTION
     ) : Action() {
         override fun toMap(): Map<String, Any> = mapOf(
@@ -233,12 +235,14 @@ sealed class Action {
                 ActionEnum.INFRA_ACTION -> SetProduction.InfrastructureProduction(
                     setting = (map["value"] as String).toInfrastructureSettingEnum()?: throw IllegalArgumentException("Unknown infrastructure setting."),
                     planetId = planetId,
-                    id = id
+                    id = id,
+                    districtId = (map["districtId"] as? Number)?.toInt(),
                 )
                 ActionEnum.ROCKET_MATERIALS_ACTION -> SetProduction.RocketMaterialsProduction(
                     setting = (map["value"] as String).toRocketMaterialsSettingEnum()?: throw IllegalArgumentException("Unknown rocket materials setting."),
                     planetId = planetId,
-                    id = id
+                    id = id,
+                    districtId = (map["districtId"] as? Number)?.toInt(),
                 )
                 ActionEnum.SETTLE_DISTRICT_ACTION -> DistrictAction.SettleDistrict(
                     planetId = planetId,
@@ -269,7 +273,7 @@ sealed class Action {
                 )
                 ActionEnum.TRADE_ACTION -> TradeAction(
                     planetId = planetId,
-                    setting = Trade.fromMap(map["trade"] as Map<String, Any>),
+                    setting = TradeOrder.fromMap(map["trade"] as? Map<*, *> ?: emptyMap<String, Int>()),
                     id = id
                 )
                 ActionEnum.TRANSPORT_ACTION -> TransportAction(

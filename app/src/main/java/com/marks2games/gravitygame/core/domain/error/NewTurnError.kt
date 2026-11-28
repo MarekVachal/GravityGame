@@ -7,10 +7,12 @@ import com.marks2games.gravitygame.building_game.data.model.DistrictEnum
 import com.marks2games.gravitygame.building_game.data.model.Empire
 import com.marks2games.gravitygame.building_game.data.model.Resource
 import androidx.compose.ui.res.stringResource
+import com.marks2games.gravitygame.building_game.domain.usecase.newturn.TradeUseCase.Rejection
 
 sealed class NewTurnError(
     open val planetId: Int
 ){
+    data class TradeError(override val planetId: Int, val reason: Rejection) : NewTurnError(planetId)
     data class BuildDistrictError(override val planetId: Int, val error: BuildDistrictResult.Error) : NewTurnError(planetId)
     data class PlanetMaintenanceError(override val planetId: Int, val error: PlanetMaintenanceResult.Error) : NewTurnError(planetId)
     data class ArmyMaintenanceError(override val planetId: Int, val error: ArmyMaintenanceResult.Error) : NewTurnError(planetId)
@@ -38,6 +40,7 @@ fun NewTurnError.displayError(empire: Empire?): String {
     }
 
     return when (this) {
+        is NewTurnError.TradeError -> stringResource(R.string.tradeTurnError, planetName, stringResource(reason.stringRes))
         is NewTurnError.BuildDistrictError -> {
             when (error) {
                 is BuildDistrictResult.Error.CapitolNotAllowed ->
@@ -170,6 +173,19 @@ fun NewTurnError.displayError(empire: Empire?): String {
         }
     }
 }
+
+val Rejection.stringRes: Int
+    get() = when (this) {
+        Rejection.INVALID_ORDER -> R.string.tradeErrorInvalid
+        Rejection.PLANET_MISSING -> R.string.tradeErrorPlanet
+        Rejection.TRADE_POWER -> R.string.tradeErrorPower
+        Rejection.FUEL -> R.string.tradeErrorFuel
+        Rejection.PLANET_STOCK -> R.string.tradeErrorPlanetStock
+        Rejection.CENTER_CAPACITY -> R.string.tradeErrorCenterCapacity
+        Rejection.CENTER_STOCK -> R.string.tradeErrorCenterStock
+        Rejection.CREDITS -> R.string.tradeErrorCredits
+        Rejection.PLANET_CAPACITY -> R.string.tradeErrorPlanetCapacity
+    }
 
 
 
