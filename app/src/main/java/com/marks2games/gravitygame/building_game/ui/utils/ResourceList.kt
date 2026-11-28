@@ -1,14 +1,14 @@
 package com.marks2games.gravitygame.building_game.ui.utils
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.material3.Card
-import androidx.compose.material3.Text
+import com.marks2games.gravitygame.ui.theme.ConsolePanel as Card
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.marks2games.gravitygame.R
 import com.marks2games.gravitygame.building_game.data.model.Planet
@@ -22,15 +22,14 @@ fun ResourceList(
     planet: Planet?,
     testPlanet: Planet?,
     showResourceInfoDialog: (Boolean) -> Unit,
-    changeResource: (Resource) -> Unit
+    changeResource: (Resource) -> Unit,
+    shipConstructionCost: Int? = null,
 
 ) {
     Card(
         modifier = modifier.wrapContentSize()
     ) {
-        Column(modifier = modifier.padding(4.dp)) {
-            Text(text = planet?.name?: stringResource(R.string.unknown_planet))
-
+        Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(4.dp)) {
             ResourceCard(
                 modifier = modifier.
                     clickable {
@@ -39,7 +38,7 @@ fun ResourceList(
                 },
                 iconSize = 24.dp,
                 resourceCount = planet?.progress?: 0,
-                icon = R.drawable.progress_icon,
+                icon = R.drawable.progress_icon_detail,
                 isStoredResource = true,
                 possibleIncome = testPlanet?.planetResourcesPossibleIncome?.resources[Resource.PROGRESS]
                     ?: 0,
@@ -55,7 +54,7 @@ fun ResourceList(
                 },
                 iconSize = 24.dp,
                 resourceCount = floor(planet?.biomass?: 0f).toInt(),
-                icon = R.drawable.biomass_icon,
+                icon = R.drawable.biomass_icon_detail,
                 isStoredResource = true,
                 possibleIncome = testPlanet?.planetResourcesPossibleIncome?.resources[Resource.BIOMASS]
                     ?: 0,
@@ -70,7 +69,7 @@ fun ResourceList(
                 },
                 iconSize = 24.dp,
                 resourceCount = floor(planet?.organicSediment?: 0f).toInt(),
-                icon = R.drawable.organic_sediments_icon,
+                icon = R.drawable.organic_sediments_icon_detail,
                 isStoredResource = true,
                 possibleIncome = testPlanet?.planetResourcesPossibleIncome?.resources[Resource.ORGANIC_SEDIMENTS]
                     ?: 0,
@@ -86,11 +85,12 @@ fun ResourceList(
                 },
                 iconSize = 24.dp,
                 resourceCount = planet?.army?: 0,
-                icon = R.drawable.warship_material_icon,
+                icon = R.drawable.warship_material_icon_detail,
                 isStoredResource = true,
                 possibleIncome = testPlanet?.planetResourcesPossibleIncome?.resources[Resource.ARMY]
                     ?: 0,
-                isBordered = false
+                isBordered = shipConstructionCost != null,
+                border = shipConstructionCost ?: 0,
             )
 
             ResourceCard(
@@ -101,7 +101,7 @@ fun ResourceList(
                 },
                 iconSize = 24.dp,
                 resourceCount = planet?.metal?: 0,
-                icon = R.drawable.metal_icon,
+                icon = R.drawable.metal_icon_detail,
                 isStoredResource = true,
                 possibleIncome = testPlanet?.planetResourcesPossibleIncome?.resources[Resource.METAL]
                     ?: 0,
@@ -117,7 +117,7 @@ fun ResourceList(
                 },
                 iconSize = 24.dp,
                 resourceCount = planet?.rocketMaterials?: 0,
-                icon = R.drawable.rocket_material_icon,
+                icon = R.drawable.rocket_material_icon_detail,
                 isStoredResource = true,
                 possibleIncome = testPlanet?.planetResourcesPossibleIncome?.resources[Resource.ROCKET_MATERIALS]
                     ?: 0,
@@ -132,7 +132,7 @@ fun ResourceList(
                 },
                 iconSize = 24.dp,
                 resourceCount = testPlanet?.planetResourcesPossibleIncome?.resources[Resource.INFRASTRUCTURE]?: 0,
-                icon = R.drawable.infrastructure_icon,
+                icon = R.drawable.infrastructure_icon_detail,
                 isStoredResource = false,
                 isBordered = false
             )
@@ -145,7 +145,7 @@ fun ResourceList(
                 },
                 iconSize = 24.dp,
                 resourceCount = testPlanet?.planetResourcesPossibleIncome?.resources[Resource.DEVELOPMENT]?: 0,
-                icon = R.drawable.development_icon,
+                icon = R.drawable.development_icon_detail,
                 isStoredResource = false,
                 isBordered = false
             )

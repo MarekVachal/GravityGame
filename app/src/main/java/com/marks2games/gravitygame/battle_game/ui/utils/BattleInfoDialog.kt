@@ -15,8 +15,8 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import com.marks2games.gravitygame.ui.theme.ConsoleButton as Button
+import com.marks2games.gravitygame.ui.theme.ConsolePanel as Card
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -49,12 +49,13 @@ fun BattleInfoDialog(
     onDismissRequest: () -> Unit = { battleModel.showBattleInfo(location = location, toShow = false) }
 ) {
     val movementUiState by battleModel.movementUiState.collectAsState()
-    val locationListUiState by battleModel.locationListUiState.collectAsState()
+    val snapshot by battleModel.battleSnapshot.collectAsState()
     val weightOfName = 0.2f
     val weightOfNumbers = 0.13f
     val padding = 16.dp
 
-    if (toShow) {
+    val battleResult = snapshot.locations.getOrNull(location)?.lastBattleResult
+    if (toShow && battleResult != null) {
         Dialog(
             onDismissRequest = onDismissRequest,
             properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -81,7 +82,7 @@ fun BattleInfoDialog(
                         ){
                             Text(text = stringResource(
                                 id = R.string.battleResultOnLocation,
-                                battleModel.callBattleResultInBattleInfo(locationListUiState.locationList[location].lastBattleResult, context)
+                                battleModel.callBattleResultInBattleInfo(battleResult, context)
 
                             ))
                         }
@@ -130,7 +131,7 @@ fun BattleInfoDialog(
                                 weightOfName = weightOfName,
                                 weightOfNumbers = weightOfNumbers,
                                 movementUiState = movementUiState,
-                                locationList = locationListUiState.locationList,
+                                locationList = snapshot.locations,
                                 battleModel = battleModel
                             )
                         }
@@ -143,7 +144,7 @@ fun BattleInfoDialog(
                                 weightOfName = weightOfName,
                                 weightOfNumbers = weightOfNumbers,
                                 movementUiState = movementUiState,
-                                locationList = locationListUiState.locationList,
+                                locationList = snapshot.locations,
                                 battleModel = battleModel
                             )
                         }
@@ -156,7 +157,7 @@ fun BattleInfoDialog(
                                 weightOfName = weightOfName,
                                 weightOfNumbers = weightOfNumbers,
                                 movementUiState = movementUiState,
-                                locationList = locationListUiState.locationList,
+                                locationList = snapshot.locations,
                                 battleModel = battleModel
                             )
                         }
@@ -169,7 +170,7 @@ fun BattleInfoDialog(
                                 weightOfName = weightOfName,
                                 weightOfNumbers = weightOfNumbers,
                                 movementUiState = movementUiState,
-                                locationList = locationListUiState.locationList,
+                                locationList = snapshot.locations,
                                 battleModel = battleModel
                             )
                         }

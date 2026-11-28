@@ -12,9 +12,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import com.marks2games.gravitygame.battle_game.domain.ScoredFleet
+import com.marks2games.gravitygame.battle_game.domain.ai.AiDifficulty
 import javax.inject.Inject
 
 class SharedPlayerDataRepository @Inject constructor() {
+
+    var scoredSelection: ScoredFleet? = null
 
     private val _playerData = MutableStateFlow(PlayerData())
     val playerData: StateFlow<PlayerData> = _playerData.asStateFlow()
@@ -46,10 +50,21 @@ class SharedPlayerDataRepository @Inject constructor() {
         return playerData.value.isOnline
     }
 
-    fun updateRoomRef(roomRef: DatabaseReference?){
+    fun startOnlineBattle(
+        roomRef: DatabaseReference,
+        player: Players,
+        opponent: Players,
+        battleMap: BattleMapEnum?,
+        gameType: GameType?,
+    ) {
         _playerData.update { state ->
             state.copy(
-                roomRef = roomRef
+                roomRef = roomRef,
+                player = player,
+                opponent = opponent,
+                battleMap = battleMap ?: state.battleMap,
+                gameType = gameType ?: state.gameType,
+                isOnline = true,
             )
         }
     }
@@ -66,6 +81,19 @@ class SharedPlayerDataRepository @Inject constructor() {
         _playerData.update { state ->
             state.copy(
                 battleMap = battleMap
+            )
+        }
+    }
+
+    fun prepareAiBattle(difficulty: AiDifficulty) {
+        _playerData.update {
+            it.copy(
+                player = Players.PLAYER1,
+                opponent = Players.PLAYER2,
+                isOnline = false,
+                gameType = GameType.FREE,
+                roomRef = null,
+                aiDifficulty = difficulty
             )
         }
     }

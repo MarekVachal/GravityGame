@@ -3,6 +3,7 @@ package com.marks2games.gravitygame.battle_game.ui.maps
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
+import com.marks2games.gravitygame.battle_game.data.model.FleetMove
 import com.marks2games.gravitygame.battle_game.data.model.Location
 import com.marks2games.gravitygame.core.data.model.Ship
 import com.marks2games.gravitygame.battle_game.ui.screens.battleMapScreen.BattleViewModel
@@ -24,7 +25,7 @@ abstract class BattleMap {
     abstract fun MapLayout(
         modifier: Modifier,
         battleModel: BattleViewModel,
-        record: List<Map<Ship, Int>>,
+        record: List<FleetMove>,
         enemyRecord: List<Ship>,
         locationList: List<Location>
     )

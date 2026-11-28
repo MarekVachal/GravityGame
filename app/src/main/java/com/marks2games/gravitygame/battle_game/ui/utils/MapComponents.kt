@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Card
+import com.marks2games.gravitygame.ui.theme.ConsolePanel as Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -29,9 +29,9 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.marks2games.gravitygame.R
+import com.marks2games.gravitygame.battle_game.data.model.FleetMove
 import com.marks2games.gravitygame.battle_game.data.model.Location
 import com.marks2games.gravitygame.battle_game.data.model.enum_class.Players
-import com.marks2games.gravitygame.core.data.model.Ship
 import com.marks2games.gravitygame.core.data.model.enum_class.ShipType
 import com.marks2games.gravitygame.battle_game.ui.screens.battleMapScreen.BattleViewModel
 
@@ -107,7 +107,7 @@ fun MapBox(
                 .clip(shape = CircleShape)
                 .align(Alignment.BottomCenter)
         )
-        if (battleModel.isMyLocation(location) == true) {
+        if (battleModel.isMyLocation(locationList[location].owner) == true) {
             PlanetFlag(
                 image = R.drawable.flag_player1,
                 myContentDescription = "Location$location flag",
@@ -115,7 +115,7 @@ fun MapBox(
                 modifier = Modifier.align(Alignment.TopCenter)
             )
         }
-        if (battleModel.isMyLocation(location) == false) {
+        if (battleModel.isMyLocation(locationList[location].owner) == false) {
             PlanetFlag(
                 image = R.drawable.flag_player2,
                 myContentDescription = "Location$location flag",
@@ -126,26 +126,10 @@ fun MapBox(
         //Enemy Ships
         ArmyInfo(
             modifier = Modifier.align(if (battleModel.getPlayer() == Players.PLAYER1) Alignment.CenterEnd else Alignment.CenterStart) /*Alignment.CenterEnd*/,
-            numberCruisers = battleModel.getNumberOfShip(
-                location = location,
-                shipType = ShipType.CRUISER,
-                isForEnemy = true
-            ),
-            numberDestroyers = battleModel.getNumberOfShip(
-                location = location,
-                shipType = ShipType.DESTROYER,
-                isForEnemy = true
-            ),
-            numberGhosts = battleModel.getNumberOfShip(
-                location = location,
-                shipType = ShipType.GHOST,
-                isForEnemy = true
-            ),
-            numberWarpers = battleModel.getNumberOfShip(
-                location = location,
-                shipType = ShipType.WARPER,
-                isForEnemy = true
-            ),
+            numberCruisers = locationList[location].countEnemyShipsByType(ShipType.CRUISER),
+            numberDestroyers = locationList[location].countEnemyShipsByType(ShipType.DESTROYER),
+            numberGhosts = locationList[location].countEnemyShipsByType(ShipType.GHOST),
+            numberWarpers = locationList[location].countEnemyShipsByType(ShipType.WARPER),
             locationList = locationList,
             location = location,
             isForEnemy = true,
@@ -154,26 +138,10 @@ fun MapBox(
         //My Ships
         ArmyInfo(
             modifier = Modifier.align(if (battleModel.getPlayer() == Players.PLAYER1) Alignment.CenterStart else Alignment.CenterEnd),//
-            numberCruisers = battleModel.getNumberOfShip(
-                location = location,
-                shipType = ShipType.CRUISER,
-                isForEnemy = false
-            ),
-            numberDestroyers = battleModel.getNumberOfShip(
-                location = location,
-                shipType = ShipType.DESTROYER,
-                isForEnemy = false
-            ),
-            numberGhosts = battleModel.getNumberOfShip(
-                location = location,
-                shipType = ShipType.GHOST,
-                isForEnemy = false
-            ),
-            numberWarpers = battleModel.getNumberOfShip(
-                location = location,
-                shipType = ShipType.WARPER,
-                isForEnemy = false
-            ),
+            numberCruisers = locationList[location].countShipsByType(ShipType.CRUISER),
+            numberDestroyers = locationList[location].countShipsByType(ShipType.DESTROYER),
+            numberGhosts = locationList[location].countShipsByType(ShipType.GHOST),
+            numberWarpers = locationList[location].countShipsByType(ShipType.WARPER),
             locationList = locationList,
             location = location,
             isForEnemy = false,
@@ -188,21 +156,18 @@ fun MovementRecordOnLine(
     battleModel: BattleViewModel,
     location1: Int,
     location2: Int,
-    myRecord: List<Map<Ship, Int>>,
+    myRecord: List<FleetMove>,
     //enemyRecord: List<Ship>
 ){
-    //val enemyCruisers = battleModel.getNumberShipsForRecord(shipType = ShipType.CRUISER, location1 = location1, location2 = location2, isMyRecord = false)
-    //val enemyDestroyers = battleModel.getNumberShipsForRecord(shipType = ShipType.DESTROYER, location1 = location1, location2 = location2, isMyRecord = false)
-    //val enemyGhost = battleModel.getNumberShipsForRecord(shipType = ShipType.GHOST, location1 = location1, location2 = location2, isMyRecord = false)
-    //val enemyWarper = battleModel.getNumberShipsForRecord(shipType = ShipType.WARPER, location1 = location1, location2 = location2, isMyRecord = false)
-
-    val cruisers = battleModel.getNumberShipsForRecord(shipType = ShipType.CRUISER, location1 = location1, location2 = location2, isMyRecord = true)
-    val destroyers = battleModel.getNumberShipsForRecord(shipType = ShipType.DESTROYER, location1 = location1, location2 = location2, isMyRecord = true)
-    val ghost = battleModel.getNumberShipsForRecord(shipType = ShipType.GHOST, location1 = location1, location2 = location2, isMyRecord = true)
-    val warper = battleModel.getNumberShipsForRecord(shipType = ShipType.WARPER, location1 = location1, location2 = location2, isMyRecord = true)
-
-    val myRecordBoolean = myRecord.any { map -> map.any { (it.key.startingPosition == location1 && it.key.currentPosition == location2) || (it.key.startingPosition == location2 && it.key.currentPosition == location1) } }
-    //val enemyRecordBoolean = enemyRecord.any { (it.startingPosition == location1 && it.currentPosition == location2) || (it.startingPosition == location2 && it.currentPosition == location1)}
+    val ships = myRecord.filter { move ->
+        (move.start == location1 && move.destination == location2) ||
+            (move.start == location2 && move.destination == location1)
+    }.flatMap { it.ships }
+    val cruisers = ships.count { it.type == ShipType.CRUISER }
+    val destroyers = ships.count { it.type == ShipType.DESTROYER }
+    val ghost = ships.count { it.type == ShipType.GHOST }
+    val warper = ships.count { it.type == ShipType.WARPER }
+    val myRecordBoolean = ships.isNotEmpty()
     if(myRecordBoolean /*|| enemyRecordBoolean */ ){
         Row(
             modifier = modifier.wrapContentSize(),
@@ -263,7 +228,7 @@ private fun BattleIconShow(
     battleModel: BattleViewModel,
     modifier: Modifier = Modifier
 ){
-    if (locationList[location].wasBattleHere.value){
+    if (locationList[location].wasBattleHere){
         Box (
             modifier = modifier
         ){
@@ -288,7 +253,7 @@ private fun AcceptableLost(
             modifier = modifier
         ) {
             Text(
-                text = locationList[location].myAcceptableLost.intValue.toString(),
+                text = locationList[location].myAcceptableLost.toString(),
                 modifier = modifier.padding(2.dp)
             )
         }

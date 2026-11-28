@@ -1,4 +1,7 @@
 {
+  "firestore": {
+    "rules": "firestore-battle-history.rules"
+  },
   "functions": [
     {
       "source": "functions",

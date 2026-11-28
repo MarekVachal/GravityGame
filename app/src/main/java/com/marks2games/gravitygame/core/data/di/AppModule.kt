@@ -6,6 +6,11 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.firestore.FirebaseFirestore
 import com.marks2games.gravitygame.battle_game.data.BattleGameRepositoryFactory
+import com.marks2games.gravitygame.battle_game.data.FirestoreBattleHistoryRepository
+import com.marks2games.gravitygame.battle_game.domain.BattleHistoryRepository
+import com.marks2games.gravitygame.battle_game.domain.ScoredBattleRepository
+import com.marks2games.gravitygame.battle_game.data.FirebaseMatchmakingRepository
+import com.marks2games.gravitygame.battle_game.domain.MatchmakingRepository
 import com.marks2games.gravitygame.battle_game.data.SharedPlayerDataRepository
 import com.marks2games.gravitygame.building_game.data.repository.EmpireRepositoryImpl
 import com.marks2games.gravitygame.building_game.domain.repository.EmpireRepository
@@ -85,6 +90,15 @@ object AppModule {
     fun provideTimeProvider(): TimeProvider {
         return RealTimeProvider()
     }
+
+    @Provides
+    fun provideBattleHistoryRepository(repository: FirestoreBattleHistoryRepository): BattleHistoryRepository = repository
+
+    @Provides
+    fun provideScoredBattleRepository(repository: FirestoreBattleHistoryRepository): ScoredBattleRepository = repository
+
+    @Provides
+    fun provideMatchmakingRepository(repository: FirebaseMatchmakingRepository): MatchmakingRepository = repository
 
     @Provides
     @Singleton

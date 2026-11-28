@@ -10,7 +10,6 @@ class UpdatePossibleEmpireResourcesIncomeUseCase @Inject constructor() {
         val empireResources = EmpireResources(
             mapOf(
                 Resource.RESEARCH to updatedEmpire.research - initialEmpire.research,
-                Resource.CREDITS to updatedEmpire.credits - initialEmpire.credits,
                 Resource.EXPEDITIONS to updatedEmpire.expeditions - initialEmpire.expeditions,
                 Resource.TRADE_POWER to updatedEmpire.tradePower - initialEmpire.tradePower
             )

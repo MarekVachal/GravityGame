@@ -24,7 +24,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -42,9 +44,14 @@ fun <T : MapNode> MapScreen(
     onLongNodeClicked: (T) -> Unit,
     backgroundImageId: Int?,
     isMapRotating: Boolean,
-    isBackgroundRotating: Boolean
+    isBackgroundRotating: Boolean,
+    minimumMapSize: DpSize = DpSize.Zero,
 ) {
     val state by mapModel.mapUiState.collectAsState()
+    val density = LocalDensity.current
+    val minimumSizePx = with(density) {
+        IntSize(minimumMapSize.width.roundToPx(), minimumMapSize.height.roundToPx())
+    }
     val nodeMap = state.nodes.associateBy { it.id }
     val nodeSizes = remember { mutableStateMapOf<String, IntSize>() }
 
@@ -113,7 +120,7 @@ fun <T : MapNode> MapScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Transparent)
-                .onSizeChanged { mapModel.updateScreenSize(it) }
+                .onSizeChanged { mapModel.updateScreenSize(it, minimumSizePx, density.density) }
                 .zoomable(
                     getScale = { mapModel.mapUiState.value.scale },
                     getOffset = { mapModel.mapUiState.value.offset },

@@ -1,11 +1,10 @@
 package com.marks2games.gravitygame.building_game.ui.utils
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import com.marks2games.gravitygame.ui.theme.ConsoleAlertDialog as AlertDialog
+import com.marks2games.gravitygame.ui.theme.ConsoleButton as Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,23 +37,7 @@ fun DistrictInfoDialog (
                 }
             },
             icon = {
-                Image(
-                    painter = painterResource(
-                        id = when (district) {
-                            is District.Capitol -> R.drawable.capitol_icon
-                            is District.Empty -> R.drawable.wilderness_icon
-                            is District.ExpeditionPlatform -> R.drawable.expedition_platform_icon
-                            is District.InConstruction -> R.drawable.in_construction_icon
-                            is District.Industrial -> R.drawable.industrials_icon
-                            is District.Prospectors -> R.drawable.prospectors_icon
-                            is District.Unnocupated -> R.drawable.empty_icon
-                            is District.UrbanCenter -> R.drawable.urban_icon
-                            else -> R.drawable.empty_icon
-                        }
-                    ),
-                    contentDescription = "Resource icon",
-                    modifier = modifier.size(48.dp)
-                )
+                district?.let { DistrictIcon(it.type, Modifier.size(48.dp)) }
             },
             title = {
                 Text(

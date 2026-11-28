@@ -1,7 +1,7 @@
 package com.marks2games.gravitygame.battle_game.ui.utils
 
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import com.marks2games.gravitygame.ui.theme.ConsoleAlertDialog as AlertDialog
+import com.marks2games.gravitygame.ui.theme.ConsoleButton as Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable

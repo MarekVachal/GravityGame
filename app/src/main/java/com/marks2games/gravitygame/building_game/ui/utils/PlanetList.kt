@@ -1,6 +1,5 @@
 package com.marks2games.gravitygame.building_game.ui.utils
 
-import android.util.Log
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,9 +13,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.key
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material3.Card
+import com.marks2games.gravitygame.ui.theme.ConsolePanel as Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.marks2games.gravitygame.R
+import com.marks2games.gravitygame.building_game.data.BuilderGameConstants.BASE_SHIP_PRICE
 import com.marks2games.gravitygame.building_game.data.model.Empire
 import com.marks2games.gravitygame.building_game.data.model.Planet
 import com.marks2games.gravitygame.building_game.data.model.Resource
@@ -38,26 +40,34 @@ fun PlanetList(
     isForTransport: Boolean = false,
     onPlanetClick: (Planet?) -> Unit
 ) {
-    var planets = empire.planets
-    var testPlanets = testEmpire.planets
-    if (excludedPlanet != null) {
-        planets = planets.filterNot { it.id == excludedPlanet.id }
-        testPlanets = testPlanets.filterNot { it.id == excludedPlanet.id }
+    val planets = empire.planets.filterNot { it.id == excludedPlanet?.id }
+    val testPlanets = testEmpire.planets.associateBy { it.id }
+    val planetCard: @Composable (Planet) -> Unit = { planet ->
+        PlanetCard(
+            planet = planet,
+            testPlanet = testPlanets[planet.id] ?: planet,
+            isForTransport = isForTransport,
+            onPlanetClick = { onPlanetClick(planet) },
+        )
     }
-    Log.d("PlanetList", "Planets: $planets")
-    Log.d("PlanetList", "TestPlanets: $testPlanets")
-    LazyColumn(
-        modifier = modifier,
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        items(planets.size) {
-            PlanetCard(
-                planet = planets[it],
-                testPlanet = testPlanets[it],
-                isForTransport = isForTransport,
-                onPlanetClick = {onPlanetClick(planets[it])}
-            )
+
+    if (isForTransport) {
+        // The transport dialog already scrolls vertically.
+        Column(
+            modifier = modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            planets.forEach { planet ->
+                key(planet.id) { planetCard(planet) }
+            }
+        }
+    } else {
+        LazyColumn(
+            modifier = modifier,
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            items(planets, key = { it.id }) { planetCard(it) }
         }
     }
 }
@@ -94,7 +104,7 @@ fun PlanetCard(
                     ResourceCard(
                         modifier = modifier,
                         resourceCount = planet.progress,
-                        icon = R.drawable.progress_icon,
+                        icon = R.drawable.progress_icon_detail,
                         isStoredResource = true,
                         possibleIncome = testPlanet.planetResourcesPossibleIncome.resources[Resource.PROGRESS]
                             ?: 0,
@@ -111,7 +121,7 @@ fun PlanetCard(
                     ResourceCard(
                         modifier = modifier,
                         resourceCount = floor(planet.biomass).toInt(),
-                        icon = R.drawable.biomass_icon,
+                        icon = R.drawable.biomass_icon_detail,
                         isStoredResource = true,
                         possibleIncome = testPlanet.planetResourcesPossibleIncome.resources[Resource.BIOMASS]
                             ?: 0,
@@ -122,7 +132,7 @@ fun PlanetCard(
                 ResourceCard(
                     modifier = modifier,
                     resourceCount = floor(planet.organicSediment).toInt(),
-                    icon = R.drawable.organic_sediments_icon,
+                    icon = R.drawable.organic_sediments_icon_detail,
                     isStoredResource = true,
                     possibleIncome = testPlanet.planetResourcesPossibleIncome.resources[Resource.ORGANIC_SEDIMENTS]
                         ?: 0,
@@ -133,18 +143,19 @@ fun PlanetCard(
                     ResourceCard(
                         modifier = modifier,
                         resourceCount = planet.army,
-                        icon = R.drawable.warship_material_icon,
+                        icon = R.drawable.warship_material_icon_detail,
                         isStoredResource = true,
                         possibleIncome = testPlanet.planetResourcesPossibleIncome.resources[Resource.ARMY]
                             ?: 0,
-                        isBordered = false
+                        isBordered = testPlanet.buildingShip != null,
+                        border = BASE_SHIP_PRICE,
                     )
                 }
 
                 ResourceCard(
                     modifier = modifier,
                     resourceCount = planet.metal,
-                    icon = R.drawable.metal_icon,
+                    icon = R.drawable.metal_icon_detail,
                     isStoredResource = true,
                     possibleIncome = testPlanet.planetResourcesPossibleIncome.resources[Resource.METAL]
                         ?: 0,
@@ -154,7 +165,7 @@ fun PlanetCard(
                 ResourceCard(
                     modifier = modifier,
                     resourceCount = planet.rocketMaterials,
-                    icon = R.drawable.rocket_material_icon,
+                    icon = R.drawable.rocket_material_icon_detail,
                     isStoredResource = true,
                     possibleIncome = testPlanet.planetResourcesPossibleIncome.resources[Resource.ROCKET_MATERIALS]
                         ?: 0,
@@ -166,7 +177,7 @@ fun PlanetCard(
                             ResourceCard(
                                 modifier = modifier,
                                 resourceCount = testPlanet.planetResourcesPossibleIncome.resources[Resource.INFRASTRUCTURE]?: 0,
-                                icon = R.drawable.infrastructure_icon,
+                                icon = R.drawable.infrastructure_icon_detail,
                                 isStoredResource = false,
                                 isBordered = false
                             )
@@ -180,7 +191,7 @@ fun PlanetCard(
                             ResourceCard(
                                 modifier = modifier,
                                 resourceCount = testPlanet.planetResourcesPossibleIncome.resources[Resource.DEVELOPMENT]?: 0,
-                                icon = R.drawable.development_icon,
+                                icon = R.drawable.development_icon_detail,
                                 isStoredResource = false,
                                 isBordered = false
                             )

@@ -11,7 +11,12 @@ class UpdateActionsUseCase @Inject constructor() {
     ): List<Action>{
         return planetId?.let {
             val updatedOldList = oldList.filter { it.planetId != planetId }
-            updatedOldList + newList
+            val merged = updatedOldList + newList
+            val tradeOrders = merged.filterIsInstance<Action.TradeAction>().associateBy { it.id }
+            val previousOrder = oldList.mapNotNull { tradeOrders[it.id] }
+            val previousIds = previousOrder.mapTo(hashSetOf()) { it.id }
+            merged.filterNot { it is Action.TradeAction } + previousOrder +
+                tradeOrders.values.filterNot { it.id in previousIds }
         } ?: oldList
     }
 }

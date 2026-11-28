@@ -13,13 +13,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.marks2games.gravitygame.R
+import com.marks2games.gravitygame.ui.theme.ConsoleBackButton
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -86,20 +85,13 @@ fun SettingScreen(
             }
         }
 
-        Button(
+        ConsoleBackButton(
             onClick = {
                 settingModel.saveTutorialSettings()
                 onBackButtonClick()
             },
-            modifier = modifier
-                .align(Alignment.BottomEnd)
-                .padding(bottom = 24.dp, end = 24.dp)
-        ) {
-            Icon(
-                painter = painterResource(id = R.drawable.check),
-                contentDescription = "Check icon"
-            )
-        }
+            modifier = Modifier.align(Alignment.BottomStart).padding(16.dp),
+        )
     }
 }
 

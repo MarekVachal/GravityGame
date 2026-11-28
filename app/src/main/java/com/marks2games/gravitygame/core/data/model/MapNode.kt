@@ -2,6 +2,7 @@ package com.marks2games.gravitygame.core.data.model
 
 import androidx.compose.ui.graphics.Color
 import com.marks2games.gravitygame.building_game.data.model.District
+import com.marks2games.gravitygame.building_game.data.model.DistrictGlobePosition
 import com.marks2games.gravitygame.building_game.data.model.TechnologyEnum
 
 interface MapNode{
@@ -28,5 +29,6 @@ data class DistrictNode(
     override val posX: Float,
     override val posY: Float,
     override val connections: List<String>,
-    override val buttonColor: Color
+    override val buttonColor: Color,
+    val globePosition: DistrictGlobePosition? = null,
 ): MapNode

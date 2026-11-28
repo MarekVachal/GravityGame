@@ -6,10 +6,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import com.marks2games.gravitygame.ui.theme.ConsoleBackButton
+import com.marks2games.gravitygame.ui.theme.ConsolePanel as Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -18,10 +17,10 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.marks2games.gravitygame.R
@@ -71,18 +70,15 @@ fun ResearchScreen(
             onLongNodeClicked = { researchModel.updateIsTechnologyInfoDialogShown(it.type, true) },
             backgroundImageId = R.drawable.battle_background,
             isMapRotating = false,
-            isBackgroundRotating = false
+            isBackgroundRotating = false,
+            // Leave at least 18 dp between the widest cards in adjacent columns.
+            minimumMapSize = DpSize(1120.dp, 400.dp),
         )
 
-        Button(
-            modifier = Modifier.align(alignment = Alignment.BottomEnd),
-            onClick = { toEmpireScreenClicked() }
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.undo),
-                contentDescription = null
-            )
-        }
+        ConsoleBackButton(
+            onClick = toEmpireScreenClicked,
+            modifier = Modifier.align(Alignment.BottomStart).padding(16.dp),
+        )
 
     }
 }

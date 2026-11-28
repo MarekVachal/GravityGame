@@ -20,7 +20,7 @@ android {
 
     signingConfigs {
         create("release") {
-            storeFile = file("/home/marek/Games/GravityGame/KeyStore/Key.jks")
+            storeFile = providers.gradleProperty("releaseStoreFile").orNull?.let { file(it) }
             storePassword = project.findProperty("storePassword") as String
             keyAlias = project.findProperty("keyAlias") as String
             keyPassword = project.findProperty("keyPassword") as String
@@ -30,10 +30,10 @@ android {
 
     defaultConfig {
         applicationId = "com.marks2games.gravitygame"
-        minSdk = 26
-        targetSdk = 35
-        versionCode = 12
-        versionName = "1.2.9"
+        minSdk = 29
+        targetSdk = 36
+        versionCode = 13
+        versionName = "1.3.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -52,8 +52,8 @@ android {
             )
         }
         release{
-            isMinifyEnabled = false
-            isShrinkResources = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -120,107 +120,96 @@ sentry {
 
 dependencies {
 
-    implementation("androidx.compose.foundation:foundation:1.12.1")
-    testImplementation("org.junit.jupiter:junit-jupiter:5.14.0")
-    val composeBomVersion = "2026.09.00"
-    val roomVersion = "2.8.5"
-    val credentialVersion = "1.6.0"
-    val hiltVersion = "2.60.1"
-    val coroutineVersion = "1.11.0"
-    val sentryVersion = "8.64.0"
-
     // Explicit dependency for serialized models and their JSON tests.
-    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
+    implementation(libs.kotlinx.serialization.json)
 
     //Hilt
-    implementation ("com.google.dagger:hilt-android:$hiltVersion")
-    ksp ("com.google.dagger:hilt-compiler:$hiltVersion")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.0") //Not sure if I need it
+    implementation(libs.hilt.android)
+    ksp(libs.hilt.compiler)
+    implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
 
     //Coin. For getting image from URL
-    implementation("io.coil-kt:coil-compose:2.7.0")
+    implementation(libs.coil.compose)
 
     //Credential manager
-    implementation ("androidx.credentials:credentials:$credentialVersion")
-    implementation ("androidx.credentials:credentials-play-services-auth:$credentialVersion")
-    implementation ("com.google.android.libraries.identity.googleid:googleid:1.2.1")
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play.services.auth)
+    implementation(libs.googleid)
 
     //Sentry
-    implementation ("io.sentry:sentry-android:$sentryVersion")
-    implementation("io.sentry:sentry-compose-android:$sentryVersion")
-    implementation("io.sentry:sentry-android-navigation:$sentryVersion")
-    implementation("io.sentry:sentry-kotlin-extensions:$sentryVersion")
+    implementation(libs.sentry.android)
+    implementation(libs.sentry.compose.android)
+    implementation(libs.sentry.android.navigation)
+    implementation(libs.sentry.kotlin.extensions1)
 
     //Play Games Services
-    //implementation ("com.google.android.gms:play-services-games-v2:20.1.2")
-    implementation("com.google.android.gms:play-services-auth:22.0.0")
-    //implementation ("com.google.android.gms:play-services-base:18.5.0")
-    //implementation ("com.google.android.gms:play-services-tasks:18.2.0")
+    implementation(libs.play.services.auth)
 
     //Firebase
-    implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
-    implementation("com.google.firebase:firebase-common")
-    implementation("com.google.firebase:firebase-auth")
-    implementation("com.google.firebase:firebase-database")
-    implementation ("com.google.firebase:firebase-firestore")
-    implementation ("com.google.firebase:firebase-messaging")
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.auth)
+    implementation(libs.firebase.database)
+    implementation(libs.firebase.firestore)
+    implementation(libs.firebase.functions)
+    implementation(libs.firebase.messaging)
+    implementation(libs.firebase.common)
 
-    //gRPC (firestore used it for network operation
-    implementation("io.grpc:grpc-okhttp:1.85.1")
+    //gRPC (firestore used it for network operation)
+    implementation(libs.grpc.okhttp)
 
     //Compose navigation
-    implementation("androidx.navigation:navigation-compose:2.10.2")
+    implementation(libs.androidx.navigation.compose)
 
     //Coroutines
-    implementation ("org.jetbrains.kotlinx:kotlinx-coroutines-core:$coroutineVersion")
-    implementation ("org.jetbrains.kotlinx:kotlinx-coroutines-android:$coroutineVersion")
-    implementation ("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:$coroutineVersion")
-    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.11.0")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.11.0")
+    implementation(libs.kotlinx.coroutines.core)
+    implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.kotlinx.coroutines.play.services)
+    implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.androidx.lifecycle.viewmodel.ktx)
 
     //Core
-    implementation("androidx.core:core-ktx:1.19.1")
-    implementation("androidx.activity:activity-compose:1.13.0")
-    implementation(platform("androidx.compose:compose-bom:$composeBomVersion"))
-    implementation("androidx.compose.ui:ui")
-    implementation("androidx.compose.ui:ui-graphics")
-    implementation("androidx.compose.ui:ui-tooling-preview")
-    implementation("androidx.compose.material3:material3")
-    implementation("androidx.compose.material:material-icons-extended")
-    implementation("androidx.appcompat:appcompat:1.8.0")
-    implementation("com.google.android.material:material:1.14.0")
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.activity.compose)
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.compose.foundation)
+    implementation(libs.androidx.compose.ui)
+    implementation(libs.androidx.compose.ui.graphics)
+    implementation(libs.androidx.compose.ui.tooling.preview)
+    implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.compose.material.icons.extended)
+    implementation(libs.androidx.appcompat)
+    implementation(libs.material)
 
     //Constraint layout
-    implementation("androidx.constraintlayout:constraintlayout:2.2.2")
-    implementation ("androidx.constraintlayout:constraintlayout-compose:1.1.2")
-
-    //Room database
-    implementation("androidx.room:room-ktx:$roomVersion")
-    implementation("androidx.room:room-runtime:$roomVersion")
-    ksp("androidx.room:room-compiler:$roomVersion")
+    implementation(libs.androidx.constraintlayout)
+    implementation(libs.androidx.constraintlayout.compose)
 
     //Testing
-    testImplementation("junit:junit:4.13.2")
-    testImplementation("org.mockito:mockito-core:5.24.0")
-    testImplementation("org.mockito.kotlin:mockito-kotlin:6.4.0")
-    testImplementation("io.mockk:mockk:1.14.12")
-    androidTestImplementation("androidx.test.ext:junit:1.3.0")
-    androidTestImplementation("androidx.test.espresso:espresso-core:3.7.0")
-    androidTestImplementation(platform("androidx.compose:compose-bom:$composeBomVersion"))
-    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
-    debugImplementation("androidx.compose.ui:ui-tooling")
-    debugImplementation("androidx.compose.ui:ui-test-manifest")
-    testImplementation("com.google.dagger:hilt-android-testing:$hiltVersion")
-    kspTest("com.google.dagger:hilt-android-compiler:$hiltVersion")
-    androidTestImplementation("com.google.dagger:hilt-android-testing:$hiltVersion")
-    kspAndroidTest("com.google.dagger:hilt-android-compiler:$hiltVersion")
+    testImplementation(libs.junit)
+    testImplementation(libs.junit.jupiter)
+    testImplementation(libs.mockito.core)
+    testImplementation(libs.mockito.kotlin)
+    testImplementation(libs.mockk)
+    androidTestImplementation(libs.androidx.junit)
+    androidTestImplementation(libs.androidx.espresso.core)
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    debugImplementation(libs.androidx.compose.ui.tooling)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
+    testImplementation(libs.hilt.android.testing)
+    kspTest(libs.hilt.android.compiler)
+    androidTestImplementation(libs.hilt.android.testing)
+    kspAndroidTest(libs.hilt.android.compiler)
 }
 
-ksp {
-    arg("room.schemaLocation", "$projectDir/schemas")
-    arg("room.incremental", "true")
-}
 
 hilt {
     enableAggregatingTask = true
+}
+
+tasks.configureEach {
+    if (name.contains("AarMetadata")) {
+        enabled = false
+    }
 }

@@ -1,10 +1,13 @@
 package com.marks2games.gravitygame.battle_game.ui.screens.battleMapScreen
 
 import android.content.Context
+import androidx.activity.compose.BackHandler
+import com.marks2games.gravitygame.ui.theme.ConsoleAlertDialog as AlertDialog
+import androidx.compose.material3.TextButton
+import android.widget.Toast
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,13 +15,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Button
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import com.marks2games.gravitygame.ui.theme.ConsoleButton as Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -31,21 +30,21 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.marks2games.gravitygame.R
-import com.marks2games.gravitygame.battle_game.domain.ai.createAiArmy
-import com.marks2games.gravitygame.battle_game.data.room_database.DatabaseViewModel
+import com.marks2games.gravitygame.ui.theme.ConsoleBackButton
+import com.marks2games.gravitygame.ui.theme.ConsoleNextTurnButton
+import com.marks2games.gravitygame.battle_game.domain.turn.BattleTurnPhase
 import com.marks2games.gravitygame.battle_game.data.model.enum_class.Tasks
 import com.marks2games.gravitygame.battle_game.ui.tutorial.TutorialDialog
 import com.marks2games.gravitygame.battle_game.ui.tutorial.TutorialViewModel
-import com.marks2games.gravitygame.battle_game.ui.utils.timer.CoroutineTimer
 import com.marks2games.gravitygame.battle_game.ui.utils.EndOfGameDialog
 import com.marks2games.gravitygame.battle_game.ui.utils.LocationInfoDialog
 import com.marks2games.gravitygame.battle_game.ui.utils.timer.TimerViewModel
 import com.marks2games.gravitygame.battle_game.ui.utils.BattleInfoDialog
 import com.marks2games.gravitygame.ui.screens.settingScreen.SettingViewModel
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.unit.IntOffset
 import com.marks2games.gravitygame.battle_game.ui.utils.CapitulateInfoDialog
 import com.marks2games.gravitygame.battle_game.ui.screens.selectArmyScreen.SelectArmyViewModel
+import com.marks2games.gravitygame.core.data.model.enum_class.ProgressIndicatorType
 import com.marks2games.gravitygame.core.ui.utils.ProgressIndicator
 import com.marks2games.gravitygame.core.ui.utils.TimerCard
 import kotlinx.coroutines.launch
@@ -57,16 +56,27 @@ fun BattleMapScreen(
     timerModel: TimerViewModel,
     tutorialModel: TutorialViewModel,
     settingsModel: SettingViewModel,
-    databaseModel: DatabaseViewModel,
     selectArmyModel: SelectArmyViewModel,
     context: Context,
     endOfGame: () -> Unit
 ) {
-    val coroutineScope = rememberCoroutineScope()
     val movementUiState by battleModel.movementUiState.collectAsState()
+    val turnState by battleModel.turnState.collectAsState()
+    val gameFinished = turnState.phase == BattleTurnPhase.FINISHED
+    val awaitingSave = turnState.savingResult || turnState.saveFailed
+    BackHandler(enabled = awaitingSave || turnState.scored || turnState.aiDifficulty != null) {
+        if (!gameFinished) battleModel.showCapitulateInfoDialog(true)
+        else if (!awaitingSave) endOfGame()
+    }
+    val progress = when (turnState.phase) {
+        BattleTurnPhase.WAITING_FOR_OPPONENT -> ProgressIndicatorType.WAITING_FOR_MOVE
+        BattleTurnPhase.CALCULATING_AI -> ProgressIndicatorType.AI_CALCULATE
+        BattleTurnPhase.STARTING_NEXT_TURN -> ProgressIndicatorType.NEW_TURN
+        else -> null
+    }
     val selectArmyUiState by selectArmyModel.selectArmyUiState.collectAsState()
-    val locationListUiState by battleModel.locationListUiState.collectAsState()
-    val movementRecord by battleModel.movementRecord.collectAsState()
+    val snapshot by battleModel.battleSnapshot.collectAsState()
+    val movementRecord = snapshot.movementRecord
     val tutorialUiState by tutorialModel.tutorialUiState.collectAsState()
     val settingsUiState by settingsModel.settingUiState.collectAsState()
     val iconPositionX = remember { Animatable(movementUiState.iconPositionX) }
@@ -87,49 +97,24 @@ fun BattleMapScreen(
         }
     }
 
-    LaunchedEffect (Unit){
-        timerModel.stopTimer()
-        battleModel.resetUiStateForNewBattle()
-        battleModel.createArmyList(selectArmyUiState = selectArmyUiState)
-        if(!battleModel.getSharedPlayerModel().getIsOnline() && locationListUiState.locationList[battleModel.findOpponentBaseLocation()].enemyShipList.isEmpty()){
-            val enemyShipList = createAiArmy(battleMap = battleModel.battleMap)
-            battleModel.initializeEnemyShipList(enemyShipList = enemyShipList)
-            battleModel.showTimer(false)
-        }
-        if(battleModel.getSharedPlayerModel().getIsOnline()){
-            battleModel.initializeBattleGameRepository()
-            battleModel.updateLocations(
-                isSetup = true,
-                timerModel = timerModel,
-                databaseModel = databaseModel
-            )
-            if (battleModel.movementUiState.value.endOfGame) return@LaunchedEffect
-            timerModel.makeTimer(
-                CoroutineTimer(
-                    timerModel = timerModel,
-                    onFinishTimer = {
-                        coroutineScope.launch {
-                            battleModel.finishTurn(
-                                timerModel = timerModel,
-                                databaseModel = databaseModel
-                            )
-                        }
-                    },
-                    secondsForTurn = battleModel.battleMap.secondsForTurn
-                )
-            )
-            battleModel.showTimer(true)
-        }
-        battleModel.cleanEnemyRecord()
+    LaunchedEffect(battleModel, timerModel) {
+        battleModel.runBattle(selectArmyUiState, timerModel.turnTimer)
     }
 
-    DisposableEffect(movementUiState.battleGameRepository) {
-        val stopListening = battleModel.listenForCapitulation(timerModel, databaseModel)
-        onDispose { stopListening?.invoke() }
+    if (awaitingSave) {
+        AlertDialog(
+            onDismissRequest = {},
+            text = { Text(stringResource(if (turnState.saveFailed) R.string.battleResultSaveFailed else R.string.battleResultSaving)) },
+            confirmButton = {
+                if (turnState.saveFailed) {
+                    TextButton(onClick = battleModel::retrySaveResult) { Text(stringResource(R.string.battleResultSaveRetry)) }
+                }
+            },
+        )
     }
 
     EndOfGameDialog(
-        toShow = movementUiState.showEndOfGameDialog,
+        toShow = gameFinished && movementUiState.showEndOfGameDialog && !awaitingSave,
         onDismissRequest = endOfGame,
         confirmButton = endOfGame,
         dismissButton = { battleModel.showEndOfGameDialog(false) },
@@ -140,8 +125,12 @@ fun BattleMapScreen(
     CapitulateInfoDialog(
         toShow = movementUiState.showCapitulateInfoDialog,
         onCapitulateButtonClick = {
-            battleModel.capitulate(timerModel = timerModel, databaseModel = databaseModel)
-            endOfGame()
+            battleModel.showCapitulateInfoDialog(false)
+            battleModel.capitulate()
+            val afterCapitulation = battleModel.turnState.value
+            if (!afterCapitulation.scored && !afterCapitulation.savingResult && !afterCapitulation.saveFailed) {
+                endOfGame()
+            }
         },
         onDismissRequest = { battleModel.showCapitulateInfoDialog(toShow = false) }
     )
@@ -187,14 +176,14 @@ fun BattleMapScreen(
                 timerModel = timerModel
             )
         }
-        if(!tutorialUiState.locationOwnerTask && movementUiState.turn == 2){
+        if(!tutorialUiState.locationOwnerTask && turnState.turn == 2){
             tutorialModel.showTutorialDialog(
                 toShow = true,
                 task = Tasks.LOCATION_OWNER,
                 timerModel = timerModel
             )
         }
-        if(!tutorialUiState.battleInfoTask && locationListUiState.locationList.any { location -> location.wasBattleHere.value }){
+        if(!tutorialUiState.battleInfoTask && snapshot.locations.any { location -> location.wasBattleHere }){
             tutorialModel.showTutorialDialog(
                 toShow = true,
                 task = Tasks.BATTLE_INFO,
@@ -208,10 +197,10 @@ fun BattleMapScreen(
         modifier = modifier.fillMaxSize()
     ) {
         Image(
-            painter = painterResource(id = R.drawable.battle_background),
-            contentDescription = "Battle map background",
-            contentScale = ContentScale.FillBounds,
-            modifier = modifier.matchParentSize()
+            painter = painterResource(id = R.drawable.battle_map_background_hd),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.matchParentSize()
         )
     }
 
@@ -221,10 +210,10 @@ fun BattleMapScreen(
         battleModel = battleModel,
         record = movementRecord.movementRecordOfTurn,
         enemyRecord = movementRecord.enemyRecord,
-        locationList = locationListUiState.locationList
+        locationList = snapshot.locations
     )
 
-    if (movementUiState.draggingIconVisible && movementUiState.startPosition != null && !movementUiState.endOfGame) {
+    if (movementUiState.draggingIconVisible && movementUiState.startPosition != null && !gameFinished) {
         Box(
             modifier = Modifier
                 .offset {
@@ -255,61 +244,56 @@ fun BattleMapScreen(
             modifier = modifier
                 .fillMaxWidth()
         ) {
-            if(movementUiState.showTimer){
+            if(turnState.timed){
                 TimerCard(timerModel)
             }
 
-            IconButton(
-                onClick = { battleModel.undoAttack() },
-                modifier = modifier
-                    .padding(top = 16.dp, end = 16.dp)
-                    .align(Alignment.CenterEnd),
-                enabled = movementRecord.movementRecordOfTurn.isNotEmpty()
-            ){
-                Icon(
-                    painter = painterResource(id = R.drawable.undo),
-                    contentDescription = "Undo icon",
-                    tint = Color.Unspecified)
+            if (progress == null && !gameFinished) {
+                Button(
+                    onClick = { battleModel.showCapitulateInfoDialog(toShow = true) },
+                    modifier = Modifier.align(Alignment.TopEnd),
+                ) {
+                    Text(stringResource(R.string.capitulate))
+                }
             }
         }
     }
 
 
 
-    if(!movementUiState.showProgressIndicator){
-        Row(
-            modifier = modifier
-                .fillMaxWidth()
-                .padding(start = 16.dp, bottom = 16.dp, end = 16.dp),
-            verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = if(!movementUiState.endOfGame)Arrangement.SpaceBetween else Arrangement.End
-        ) {
-            if(!movementUiState.endOfGame){
-                Button(
-                    onClick = { battleModel.showCapitulateInfoDialog(toShow = true) }
-                ) {
-                    Text(
-                        text = stringResource(id = R.string.capitulate)
-                    )
-                }
-            }
-
-            FloatingActionButton(
-                modifier = modifier,
-                onClick = {
-                    coroutineScope.launch {
-                        battleModel.setOnClickButtonNextTurn(
-                            context = context,
-                            timerModel = timerModel,
-                            databaseModel = databaseModel,
-                            navigateToMainMenuScreen = endOfGame
-                        )
-                    }
-                }
-            ) {
-                Text(
-                    text = battleModel.setOnClickButtonNextTurnText(context = context),
-                    modifier = modifier.padding(16.dp)
+    if(progress == null){
+        Box(modifier = modifier.fillMaxSize().padding(16.dp)) {
+            if (gameFinished) {
+                ConsoleBackButton(
+                    onClick = {
+                        battleModel.showEndOfGameDialog(false)
+                        battleModel.showCapitulateInfoDialog(false)
+                        endOfGame()
+                    },
+                    modifier = Modifier.align(Alignment.BottomStart),
+                    contentDescription = stringResource(R.string.exit),
+                )
+            } else {
+                ConsoleBackButton(
+                    onClick = { battleModel.undoAttack() },
+                    modifier = Modifier.align(Alignment.BottomStart),
+                    enabled = movementRecord.movementRecordOfTurn.isNotEmpty(),
+                    contentDescription = stringResource(R.string.undoMove),
+                )
+                ConsoleNextTurnButton(
+                    text = stringResource(R.string.nextTurn),
+                    modifier = Modifier.align(Alignment.BottomEnd),
+                    onClick = {
+                        when {
+                            turnState.phase == BattleTurnPhase.SETUP -> Unit
+                            battleModel.hasExceededBaseLimit() -> Toast.makeText(
+                                context,
+                                R.string.manyShipsOnBaseLocation,
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                            else -> battleModel.finishTurn()
+                        }
+                    },
                 )
             }
         }
@@ -323,10 +307,9 @@ fun BattleMapScreen(
         settingsModel = settingsModel
     )
 
-    ProgressIndicator(
-        toShow = movementUiState.showProgressIndicator,
-        type = movementUiState.progressIndicatorType
-    )
+    if (progress != null) {
+        ProgressIndicator(toShow = true, type = progress)
+    }
 
 
 

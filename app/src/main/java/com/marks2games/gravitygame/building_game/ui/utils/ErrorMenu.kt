@@ -11,15 +11,16 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Card
+import com.marks2games.gravitygame.ui.theme.ConsoleMenuPanel
+import com.marks2games.gravitygame.ui.theme.ConsolePanel as Card
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -42,7 +43,7 @@ fun ErrorMenu(
         Icon(
             imageVector = Icons.Default.Warning,
             contentDescription = "Menu icon",
-            tint = if(isErrorsListEmpty) Color.White else Color.Red,
+            tint = if (isErrorsListEmpty) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,
             modifier = modifier
                 .align(Alignment.Center)
                 .padding(16.dp)
@@ -69,7 +70,7 @@ fun ErrorList(
     empire: Empire?,
     onCloseErrorMenuClick: () -> Unit
 ) {
-    Card (
+    ConsoleMenuPanel(
         modifier = modifier.padding(8.dp)
     ){
         Column(
@@ -89,7 +90,7 @@ fun ErrorList(
                     Icon(
                         painter = painterResource(R.drawable.close),
                         contentDescription = "Close icon",
-                        tint = Color.Black
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }

@@ -3,6 +3,7 @@ package com.marks2games.gravitygame.ui.screens.mainMenuScreen
 import android.app.Activity
 import android.content.Context
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,15 +13,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
+import com.marks2games.gravitygame.ui.theme.ConsoleDropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import com.marks2games.gravitygame.ui.theme.ConsoleOutlinedButton as OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -35,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -43,7 +46,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
 import coil.compose.rememberAsyncImagePainter
 import com.marks2games.gravitygame.R
-import com.marks2games.gravitygame.battle_game.ui.screens.battleMapScreen.BattleViewModel
 import com.marks2games.gravitygame.core.ui.utils.DeleteEmpireDialog
 import com.marks2games.gravitygame.core.ui.utils.SignInDialog
 import com.marks2games.gravitygame.core.ui.utils.UiEvent.ShowSnackbar
@@ -54,10 +56,11 @@ import kotlin.system.exitProcess
 fun MainMenuScreen(
     modifier: Modifier = Modifier,
     onBattleButtonClick: () -> Unit,
+    onHumanBattleClick: () -> Unit,
     mainMenuModel: MainMenuViewModel,
     onDeleteEmpireClick: (Boolean) -> Unit,
-    battleModel: BattleViewModel,
     onSettingClick: () -> Unit,
+    onGlobalStatisticsClick: () -> Unit,
     onAccountClick: () -> Unit,
     onEmpireButtonClick: () -> Unit,
     activity: Activity,
@@ -95,6 +98,17 @@ fun MainMenuScreen(
             modifier = modifier.fillMaxSize()
         )
 
+        Box(
+            Modifier.matchParentSize().background(
+                Brush.verticalGradient(
+                    0f to Color(0xB3080F1A),
+                    0.42f to Color.Transparent,
+                    0.63f to Color.Transparent,
+                    1f to Color(0xD9080F1A)
+                )
+            )
+        )
+
         Scaffold(
             containerColor = Color.Transparent,
             snackbarHost = {
@@ -121,7 +135,7 @@ fun MainMenuScreen(
                                     contentDescription = "Profile picture",
                                     modifier = Modifier
                                         .clip(CircleShape)
-                                        .border(2.dp, Color.Gray, CircleShape),
+                                        .border(2.dp, MaterialTheme.colorScheme.primary, CircleShape),
                                     contentScale = ContentScale.Crop
                                 )
                             } else {
@@ -137,7 +151,8 @@ fun MainMenuScreen(
                         IconButtonWithMenu(
                             mainMenuUiStates = mainMenuUiStates,
                             mainMenuModel = mainMenuModel,
-                            onSettingClick = onSettingClick
+                            onSettingClick = onSettingClick,
+                    onGlobalStatisticsClick = onGlobalStatisticsClick
                         )
                     }
                 )
@@ -152,8 +167,8 @@ fun MainMenuScreen(
                     OutlinedButton(
                         onClick = { mainMenuModel.updateShowDeleteEmpireDialog(true) },
                         colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = MaterialTheme.colorScheme.primaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                            containerColor = MaterialTheme.colorScheme.errorContainer,
+                            contentColor = MaterialTheme.colorScheme.onErrorContainer
                         ),
                         contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp)
                     ) {
@@ -240,8 +255,8 @@ fun MainMenuScreen(
 
                 NavigationButtons(
                     onBattleButtonClick = onBattleButtonClick,
+                    onHumanBattleClick = onHumanBattleClick,
                     onEmpireButtonClick = onEmpireButtonClick,
-                    battleModel = battleModel,
                     mainMenuModel = mainMenuModel,
                     modifier = Modifier.align(Alignment.Center)
                 )
@@ -254,22 +269,22 @@ fun MainMenuScreen(
 fun NavigationButtons(
     modifier: Modifier = Modifier,
     onBattleButtonClick: () -> Unit,
+    onHumanBattleClick: () -> Unit,
     onEmpireButtonClick: () -> Unit,
-    battleModel: BattleViewModel,
     mainMenuModel: MainMenuViewModel
 ) {
     Column(
         verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = modifier
+        modifier = modifier.padding(horizontal = 20.dp).widthIn(max = 340.dp).fillMaxWidth()
     ) {
         val horizontalInnerPadding = 24.dp
         val verticalInnerPadding = 12.dp
 
         OutlinedButton(
+            modifier = Modifier.fillMaxWidth(),
             onClick = {
                 onBattleButtonClick()
-                battleModel.isOnlineGame(false)
             },
             colors = ButtonDefaults.outlinedButtonColors(
                 containerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -286,9 +301,9 @@ fun NavigationButtons(
             )
         }
         OutlinedButton(
+            modifier = Modifier.fillMaxWidth(),
             onClick = {
-                onBattleButtonClick()
-                battleModel.isOnlineGame(true)
+                onHumanBattleClick()
             },
             colors = ButtonDefaults.outlinedButtonColors(
                 containerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -306,6 +321,7 @@ fun NavigationButtons(
         }
 
         OutlinedButton(
+            modifier = Modifier.fillMaxWidth(),
             onClick = {
                 if (mainMenuModel.isSignIn()) {
                     onEmpireButtonClick()
@@ -335,6 +351,7 @@ fun IconButtonWithMenu(
     mainMenuUiStates: MainMenuUiStates,
     mainMenuModel: MainMenuViewModel,
     onSettingClick: () -> Unit,
+    onGlobalStatisticsClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Box(
@@ -351,7 +368,7 @@ fun IconButtonWithMenu(
             )
         }
 
-        DropdownMenu(
+        ConsoleDropdownMenu(
             expanded = mainMenuUiStates.showMenuList,
             onDismissRequest = { mainMenuModel.showMenuList(false) },
             properties = PopupProperties(),
@@ -411,6 +428,13 @@ fun IconButtonWithMenu(
                     mainMenuModel.showMenuList(false)
                     onSettingClick()
                 }
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.globalStatistics)) },
+                onClick = {
+                    mainMenuModel.showMenuList(false)
+                    onGlobalStatisticsClick()
+                },
             )
         }
     }

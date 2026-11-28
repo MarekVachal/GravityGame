@@ -197,7 +197,28 @@ data class Planet(
             val typeName = map["type"] as? String ?: SmallPlanet.name
             val planetType = getPlanetTypeByName(typeName)
 
-            val districts = (map["districts"] as? List<Map<String, Any>>)?.map { District.fromMap(it) } ?: emptyList()
+            val savedDistricts = (map["districts"] as? List<Map<String, Any>>).orEmpty()
+            val districts = savedDistricts.map(District::fromMap)
+            val legacyPlatformIndex = districts.indices.singleOrNull { index ->
+                districts[index] is District.ExpeditionPlatform &&
+                    savedDistricts[index]["districtId"] !is Number
+            }
+            val restoredDistricts = if (legacyPlatformIndex != null) {
+                // Older saves omitted the platform ID. Its original slot is the only unclaimed one.
+                val occupiedIds = districts.filterIndexed { index, _ -> index != legacyPlatformIndex }
+                    .map { it.districtId.toString() }.toSet()
+                val platformSlot = planetType.planetMapConfig.singleOrNull { it.id !in occupiedIds }
+                if (platformSlot != null) {
+                    val platform = districts[legacyPlatformIndex] as District.ExpeditionPlatform
+                    districts.toMutableList().apply {
+                        this[legacyPlatformIndex] = platform.copy(districtId = platformSlot.id.toInt())
+                    }
+                } else {
+                    districts
+                }
+            } else {
+                districts
+            }
 
             return Planet(
                 id = (map["id"] as? Number)?.toInt() ?: 0,
@@ -224,7 +245,7 @@ data class Planet(
                     ?.toRocketMaterialsSettingEnum() ?: RocketMaterialsSetting.USAGE,
                 infrastructureSetting = (map["infrastructureSetting"] as? String)
                     ?.toInfrastructureSettingEnum() ?: InfrastructureSetting.USAGE,
-                districts = districts,
+                districts = restoredDistricts,
                 isInnerSpherePlanet = map["isInnerSpherePlanet"] as? Boolean == true,
                 buildingShip = (map["buildingShip"] as? String)?.toShipType(),
                 dockingShip = (map["dockingShip"] as? String)?.toShipType()

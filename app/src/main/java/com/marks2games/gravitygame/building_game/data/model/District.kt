@@ -168,13 +168,17 @@ sealed class District{
         override val districtId: Int,
         override val type: DistrictEnum = DistrictEnum.INDUSTRIAL,
         val mode: IndustrialMode = IndustrialMode.INFRASTRUCTURE,
-        override val isWorking: Boolean = true
+        override val isWorking: Boolean = true,
+        val infrastructureSetting: InfrastructureSetting? = null,
+        val rocketMaterialsSetting: RocketMaterialsSetting? = null,
     ) : District() {
-        override fun toMap() = mapOf(
-            "type" to type.name,
-            "mode" to mode.name,
-            "districtId" to districtId
-        )
+        override fun toMap(): Map<String, Any> = buildMap {
+            put("type", type.name)
+            put("mode", mode.name)
+            put("districtId", districtId)
+            infrastructureSetting?.let { put("infrastructureSetting", it.name) }
+            rocketMaterialsSetting?.let { put("rocketMaterialsSetting", it.name) }
+        }
         override fun getModes(): List<Enum<*>> = IndustrialMode.entries
         override fun copyWithUpdatedWorking(isWorking: Boolean) = copy(isWorking = isWorking)
         override fun generateResources(): ResourceChange {
@@ -216,7 +220,8 @@ sealed class District{
         override val isWorking: Boolean = true
     ) : District() {
         override fun toMap() = mapOf(
-            "type" to type.name
+            "type" to type.name,
+            "districtId" to districtId,
         )
         override fun getModes(): List<Enum<*>> = emptyList()
         override fun copyWithUpdatedWorking(isWorking: Boolean) = copy(isWorking = isWorking)
@@ -323,9 +328,11 @@ sealed class District{
                 DistrictEnum.INDUSTRIAL -> Industrial(
                     mode = (map["mode"] as? String)?.toEnumOrNull<IndustrialMode>()
                         ?: IndustrialMode.INFRASTRUCTURE,
-                    districtId = districtId
+                    districtId = districtId,
+                    infrastructureSetting = (map["infrastructureSetting"] as? String)?.toInfrastructureSettingEnum(),
+                    rocketMaterialsSetting = (map["rocketMaterialsSetting"] as? String)?.toRocketMaterialsSettingEnum(),
                 )
-                DistrictEnum.EXPEDITION_PLATFORM -> ExpeditionPlatform()
+                DistrictEnum.EXPEDITION_PLATFORM -> ExpeditionPlatform(districtId = districtId)
                 DistrictEnum.URBAN_CENTER -> UrbanCenter(
                     mode = (map["mode"] as? String)?.toEnumOrNull<UrbanCenterMode>()
                         ?: UrbanCenterMode.INFLUENCE,
@@ -362,6 +369,14 @@ enum class RocketMaterialsSetting (@get:StringRes val nameId: Int)
 {NOTHING (R.string.nothing), MAXIMUM(R.string.maximum), USAGE(R.string.usage)}
 enum class InfrastructureSetting (@get:StringRes val nameId: Int)
 {NOTHING (R.string.nothing), MAXIMUM(R.string.maximum), USAGE(R.string.usage)}
+
+internal val District.productionMode: Enum<*>?
+    get() = when (this) {
+        is District.Industrial -> mode
+        is District.Prospectors -> mode
+        is District.UrbanCenter -> mode
+        else -> null
+    }
 
 fun String.toDistrictEnum(): DistrictEnum? {
     return try{

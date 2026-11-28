@@ -20,8 +20,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import com.marks2games.gravitygame.ui.theme.ConsoleButton as Button
+import com.marks2games.gravitygame.ui.theme.ConsolePanel as Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -113,7 +113,7 @@ fun TransportDialog(
                         )
                         Spacer(modifier = modifier.width(12.dp))
                         Image(
-                            painter = painterResource(R.drawable.organic_sediments_icon),
+                            painter = painterResource(R.drawable.organic_sediments_icon_detail),
                             contentDescription = "Cost",
                             modifier = modifier.size(24.dp)
                         )
@@ -157,7 +157,7 @@ fun TransportDialog(
                                 modifier = modifier
                                     .border(
                                         width = 1.dp,
-                                        color = Color.Black,
+                                        color = MaterialTheme.colorScheme.outline,
                                         shape = RoundedCornerShape(4.dp)
                                     )
                             ) {
@@ -210,7 +210,7 @@ fun TransportDialog(
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.Clear,
-                                            tint = Color.Black,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                             contentDescription = "Close button"
                                         )
                                     }
@@ -282,7 +282,7 @@ private fun ResourceRowForPlanet1(
             modifier = Modifier
                 .border(
                     width = 1.dp,
-                    color = Color.Black,
+                    color = MaterialTheme.colorScheme.outline,
                     shape = RoundedCornerShape(4.dp)
                 )
                 .width(56.dp)
@@ -403,7 +403,7 @@ private fun ResourceRowForPlanet2(
                 modifier = Modifier
                     .border(
                         width = 1.dp,
-                        color = Color.Black,
+                        color = MaterialTheme.colorScheme.outline,
                         shape = RoundedCornerShape(4.dp)
                     )
                     .width(56.dp)

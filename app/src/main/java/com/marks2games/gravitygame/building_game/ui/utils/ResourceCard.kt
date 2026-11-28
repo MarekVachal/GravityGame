@@ -14,15 +14,15 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun ResourceCard(
     modifier: Modifier,
-    resourceCount: Int,
+    resourceCount: Number,
     icon: Int,
     isStoredResource: Boolean,
-    possibleIncome: Int = 0,
+    possibleIncome: Number = 0,
     isBordered: Boolean,
     border: Int = 0,
     iconSize: Dp = 24.dp
 ) {
-val possibleIncomeString = if(possibleIncome < 0) "$possibleIncome" else "+$possibleIncome"
+val possibleIncomeString = if(possibleIncome.toString().startsWith("-")) "$possibleIncome" else "+$possibleIncome"
     Row(
         verticalAlignment = Alignment.CenterVertically
     ) {

@@ -9,27 +9,30 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.PendingActions
+import com.marks2games.gravitygame.ui.theme.ConsoleButton as Button
+import com.marks2games.gravitygame.ui.theme.ConsolePanel as Card
+import com.marks2games.gravitygame.ui.theme.ConsoleDropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,7 +41,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -46,24 +48,28 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.marks2games.gravitygame.R
+import com.marks2games.gravitygame.building_game.data.BuilderGameConstants.BASE_SHIP_PRICE
 import com.marks2games.gravitygame.building_game.data.BuilderGameConstants.DISTRICT_BUILD_COST
 import com.marks2games.gravitygame.building_game.data.model.District
 import com.marks2games.gravitygame.building_game.data.model.District.ExpeditionPlatform
 import com.marks2games.gravitygame.building_game.data.model.DistrictEnum
-import com.marks2games.gravitygame.building_game.data.model.IndustrialMode
+import com.marks2games.gravitygame.building_game.data.model.Action
 import com.marks2games.gravitygame.building_game.data.model.InfrastructureSetting
 import com.marks2games.gravitygame.building_game.data.model.Planet
 import com.marks2games.gravitygame.building_game.data.model.PlanetUiState
-import com.marks2games.gravitygame.building_game.data.model.ProspectorsMode
 import com.marks2games.gravitygame.building_game.data.model.Resource
 import com.marks2games.gravitygame.building_game.data.model.RocketMaterialsSetting
 import com.marks2games.gravitygame.building_game.data.model.TechnologyEnum
-import com.marks2games.gravitygame.building_game.data.model.UrbanCenterMode
+import com.marks2games.gravitygame.building_game.ui.utils.actionDescriptionText
+import com.marks2games.gravitygame.building_game.ui.utils.DistrictIcon
 import com.marks2games.gravitygame.building_game.ui.utils.DistrictInfoDialog
 import com.marks2games.gravitygame.building_game.ui.utils.ResourceInfoDialog
 import com.marks2games.gravitygame.building_game.ui.viewmodel.PlanetViewModel
+import com.marks2games.gravitygame.building_game.ui.viewmodel.ProductionPreview
+import java.text.NumberFormat
 import com.marks2games.gravitygame.core.data.model.enum_class.ShipType
 import com.marks2games.gravitygame.core.ui.utils.NumberInputField
+import com.marks2games.gravitygame.ui.theme.ConsoleAlertDialog
 import kotlin.reflect.KClass
 
 @Composable
@@ -104,7 +110,7 @@ fun DistrictDialog(
                     .padding(16.dp)
                     .wrapContentWidth()
                     .verticalScroll(rememberScrollState()),
-                shape = RoundedCornerShape(8.dp)
+                shape = MaterialTheme.shapes.large
             ) {
                 Column(
                     modifier = modifier
@@ -112,210 +118,75 @@ fun DistrictDialog(
                         .wrapContentWidth(),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Row{
-                        Text(
-                            text = stringResource(district?.type?.nameIdNominative?: R.string.unknown_district),
-                            modifier = modifier
-                                .clickable {
-                                    planetModel.changeDistrictForDistrictDialog(district)
-                                    planetModel.showDistrictInfoDialog(true)
-                                }
-                        )
+                    Row(
+                        modifier = Modifier.clickable {
+                            planetModel.changeDistrictForDistrictDialog(district)
+                            planetModel.showDistrictInfoDialog(true)
+                        },
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        district?.let { DistrictIcon(it.type, Modifier.size(36.dp)) }
+                        Text(stringResource(district?.type?.nameIdNominative ?: R.string.unknown_district))
                     }
                     HorizontalDivider(
                         modifier = Modifier
                             .width(IntrinsicSize.Max)
                     )
-                    if (district?.type == DistrictEnum.PROSPECTORS || district?.type == DistrictEnum.INDUSTRIAL || district?.type == DistrictEnum.URBAN_CENTER) {
-                        Row(
-                            modifier = modifier.wrapContentWidth(),
-                            horizontalArrangement = Arrangement.SpaceEvenly,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Button(
-                                onClick = {
-                                    planetModel.changeDistrictModeAction(
-                                        district = district.type,
-                                        districtId = district.districtId,
-                                        mode = planetUiState.modeIsChecked,
-                                        context = context
-                                    )
-                                    planetModel.updateDistrictDialogShown(
-                                        isShown = false,
-                                        district = district
-                                    )
-
-                                }
-                            ) {
-                                Text(text = stringResource(R.string.changeDistrictModeName))
-                            }
-
-                            Spacer(modifier = Modifier.width(8.dp))
-
-                            ModeSelector(
-                                district = district,
-                                selectedMode = planetUiState.modeIsChecked,
-                                onCheckedChange = { checked ->
-                                    planetModel.updateModeIsChecked(checked)
-                                },
-                                planetModel = planetModel,
-                                modifier = Modifier.wrapContentWidth()
-                            )
-                        }
-                    }
+                    val actions = planetUiState.actions
                     when (district) {
-                        is District.Industrial -> {
-                            if (district.mode == IndustrialMode.INFRASTRUCTURE) {
-                                SpinnerProductionRow(
-                                    actionFunction = {
-                                        planetModel.addInfrastructureProductionAction(
-                                            context = context,
-                                            planetUiState.infrastructureProductionSet
-                                        )
-                                    },
-                                    enumClass = InfrastructureSetting::class,
-                                    onItemSelected = { selected ->
-                                        planetModel.updateInfrastructureSetting(
-                                            selected
-                                        )
-                                    },
-                                    label = stringResource(planetUiState.infrastructureProductionSet.nameId)
-                                )
-                            } else {
-                                SpinnerProductionRow(
-                                    actionFunction = {
-                                        planetModel.addRocketMaterialsProductionAction(
-                                            context = context,
-                                            planetUiState.rocketMaterialsProductionSet
-                                        )
-                                    },
-                                    enumClass = RocketMaterialsSetting::class,
-                                    onItemSelected = { selected ->
-                                        planetModel.updateRocketMaterialsSetting(
-                                            selected
-                                        )
-                                    },
-                                    label = stringResource(planetUiState.rocketMaterialsProductionSet.nameId)
-                                )
+                        is District.Industrial, is District.Prospectors, is District.UrbanCenter -> {
+                            val actualDistrict = planet.districts.find { it.districtId == district.districtId }
+                            if (actualDistrict != null) {
+                                DistrictProductionOptions(actualDistrict, planet, actions, planetModel)
                             }
                         }
 
-                        is District.Capitol -> {
-                            ProductionSetRow(
-                                modifier = Modifier.wrapContentWidth(),
-                                actionFunction = {
-                                    planetModel.addProgressProductionAction(
-                                        context = context,
-                                        planetUiState.progressProductionSet.toInt()
-                                    )
-                                    planetModel.updateDistrictDialogShown(
-                                        isShown = false,
-                                        district = district
-                                    )
-                                },
-                                value = planetUiState.progressProductionSet,
-                                onValueChange = { newValue ->
-                                    planetModel.updateIntProductionState(
-                                        Resource.PROGRESS,
-                                        newValue
-                                    )
-                                },
-                                producedResource = Resource.PROGRESS,
-                                planetModel = planetModel,
-                                maxValue = planetModel.calculateMaxProgressProduction(planet = planet)
-                            )
-                        }
+                        is District.Capitol -> ProductionSetRow(
+                            original = planet.progressSetting,
+                            pending = actions.filterIsInstance<Action.SetProduction.ProgressProduction>().lastOrNull(),
+                            onValueChange = planetModel::addProgressProductionAction,
+                            producedResource = Resource.PROGRESS,
+                            planetModel = planetModel,
+                            maxValue = planetModel.calculateMaxProgressProduction(planet),
+                        )
 
                         is ExpeditionPlatform -> {
-                            Row(
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                ProductionSetRow(
-                                    modifier = Modifier.wrapContentWidth(),
-                                    actionFunction = {
-                                        planetModel.addArmyProductionAction(
-                                            context = context,
-                                            planetUiState.armyProductionSet.toInt()
-                                        )
-                                    },
-                                    value = planetUiState.armyProductionSet,
-                                    onValueChange = { newValue ->
-                                        planetModel.updateIntProductionState(
-                                            Resource.ARMY,
-                                            newValue
-                                        )
-                                    },
-                                    producedResource = Resource.ARMY,
-                                    planetModel = planetModel,
-                                    maxValue = 10
-                                )
-                                DropdownSelector(
-                                    modifier = modifier,
-                                    enumClass = ShipType::class,
-                                    onItemSelected = { selected ->
-                                        planetModel.updateBuildingShip(selected)
-                                        planetModel.addShipTypeBuildAction(context, selected)
-                                    },
-                                    disabledItems = planetModel.getLockedShips(),
-                                    label = stringResource(planetUiState.buildingShip?.nameNominative
-                                        ?: R.string.noShip)
-                                )
-                            }
-
+                            val shipAction = actions.filterIsInstance<Action.SetProduction.ShipTypeBuild>().lastOrNull()
+                            val buildingShip = shipAction?.setting ?: planet.buildingShip
                             ProductionSetRow(
-                                modifier = Modifier.wrapContentWidth(),
-                                actionFunction = {
-                                    planetModel.addExpeditionProductionAction(
-                                        context = context,
-                                        planetUiState.expeditionsProductionSet.toInt()
-                                    )
-                                },
-                                value = planetUiState.expeditionsProductionSet,
-                                onValueChange = { newValue ->
-                                    planetModel.updateIntProductionState(
-                                        Resource.EXPEDITIONS,
-                                        newValue
-                                    )
-                                },
+                                original = planet.armyConstructionSetting,
+                                pending = actions.filterIsInstance<Action.SetProduction.ArmyProduction>().lastOrNull(),
+                                onValueChange = planetModel::addArmyProductionAction,
+                                producedResource = Resource.ARMY,
+                                planetModel = planetModel,
+                                maxValue = 10,
+                                constructionCost = buildingShip?.let { BASE_SHIP_PRICE },
+                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                DropdownSelector(
+                                    enumClass = ShipType::class,
+                                    onItemSelected = planetModel::addShipTypeBuildAction,
+                                    disabledItems = planetModel.getLockedShips(),
+                                    label = stringResource(buildingShip?.nameNominative
+                                        ?: R.string.noShip),
+                                )
+                                PlannedDistrictAction(shipAction, planetModel)
+                            }
+                            ProductionSetRow(
+                                original = planet.expeditionsSetting,
+                                pending = actions.filterIsInstance<Action.SetProduction.ExpeditionProduction>().lastOrNull(),
+                                onValueChange = planetModel::addExpeditionProductionAction,
                                 producedResource = Resource.EXPEDITIONS,
                                 planetModel = planetModel,
-                                maxValue = 10
+                                maxValue = 10,
                             )
-                            Row {
-                                Button(
-                                    onClick = { planetModel.updateTransportDialogShown(true) },
-                                    enabled = planets.size > 1 && planetModel.isTechnologyResearched(
-                                        TechnologyEnum.TRANSPORT_TECHNOLOGY)
-                                ) { Text(stringResource(R.string.transport)) }
-                            }
-                        }
-
-                        is District.UrbanCenter -> {
-                            if (district.mode == UrbanCenterMode.RESEARCH) {
-                                ProductionSetRow(
-                                    modifier = Modifier.wrapContentWidth(),
-                                    actionFunction = {
-                                        planetModel.addResearchProductionAction(
-                                            context = context,
-                                            planetUiState.researchProductionSet.toInt()
-                                        )
-                                        planetModel.updateDistrictDialogShown(
-                                            isShown = false,
-                                            district = district
-                                        )
-                                    },
-                                    value = planetUiState.researchProductionSet,
-                                    onValueChange = { newValue ->
-                                        planetModel.updateIntProductionState(
-                                            Resource.RESEARCH,
-                                            newValue
-                                        )
-                                    },
-                                    producedResource = Resource.RESEARCH,
-                                    planetModel = planetModel,
-                                    maxValue = planetModel.calculateMaxResearchProduction(planet)
-                                )
-                            }
+                            Button(
+                                onClick = { planetModel.updateTransportDialogShown(true) },
+                                enabled = planets.size > 1 && planetModel.isTechnologyResearched(
+                                    TechnologyEnum.TRANSPORT_TECHNOLOGY,
+                                ),
+                            ) { Text(stringResource(R.string.transport)) }
                         }
 
                         is District.Empty -> {
@@ -412,102 +283,138 @@ fun DistrictDialog(
 }
 
 @Composable
-private fun ProductionSetRow(
-    modifier: Modifier = Modifier,
-    actionFunction: () -> Unit,
-    value: String,
-    onValueChange: (String) -> Unit,
+internal fun ProductionSetRow(
+    original: Int,
+    pending: Action.SetProduction?,
+    onValueChange: (Int) -> Unit,
     producedResource: Resource,
     planetModel: PlanetViewModel,
-    maxValue: Int
+    maxValue: Int,
+    constructionCost: Int? = null,
 ) {
-    Row(
-        modifier = modifier.wrapContentWidth(),
-        horizontalArrangement = Arrangement.SpaceEvenly,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Button(
-            onClick = {
-                actionFunction()
-            }
-        ) { Text(stringResource(R.string.setProduction)) }
-
-        Spacer(modifier = Modifier.width(8.dp))
-
-        NumberInputField(
-            value = value,
-            onValueChange = onValueChange,
-            label = {
-                ProductionLabelRow(
-                    producedResource = producedResource,
-                    planetModel = planetModel,
-                    isForProspectors = false,
-                    modifier = Modifier.wrapContentWidth()
-                )
-            },
-            maxValue = maxValue,
-            modifier = Modifier.wrapContentWidth()
+    val value = pending?.setting as? Int ?: original
+    var draft by remember(value, pending?.id) { mutableStateOf(value.toString()) }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(stringResource(R.string.districtProduce))
+            Image(
+                painter = painterResource(producedResource.icon),
+                contentDescription = stringResource(producedResource.nameResIdNominative),
+                modifier = Modifier.size(24.dp),
+            )
+            Text(":")
+            NumberInputField(
+                value = draft,
+                onValueChange = { input ->
+                    draft = input
+                    input.toIntOrNull()?.takeIf { it != value }?.let(onValueChange)
+                },
+                label = {},
+                maxValue = maxValue,
+                modifier = Modifier.width(88.dp),
+            )
+            PlannedDistrictAction(pending, planetModel)
+        }
+        ProductionLabelRow(
+            producedResource = producedResource,
+            production = planetModel.plannedProduction(producedResource, value),
+            planetModel = planetModel,
+            constructionCost = constructionCost,
         )
     }
 }
 
 @Composable
-private fun ProductionLabelRow(
-    modifier: Modifier = Modifier,
-    producedResource: Resource,
-    isForProspectors: Boolean,
-    planetModel: PlanetViewModel
-) {
-    val (consumedResource1Enum, consumedResource2Enum) = planetModel.getConsumedResource(producedResource, isForProspectors)
-    val (producedResourceValue, consumedResource1, consumedResource2) = planetModel.getResourceValue(producedResource, isForProspectors)
-    Row(
-        modifier = modifier.wrapContentWidth(),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
+internal fun PlannedDistrictAction(action: Action?, planetModel: PlanetViewModel) {
+    if (action == null) return
+    var showDetails by remember { mutableStateOf(false) }
+    IconButton(onClick = { showDetails = true }) {
+        Icon(Icons.Default.PendingActions, contentDescription = stringResource(R.string.districtPlannedAction))
+    }
+    IconButton(onClick = { planetModel.deleteAction(action) }) {
+        Icon(Icons.Default.DeleteOutline, contentDescription = stringResource(R.string.districtDeleteAction))
+    }
 
-        consumedResource1Enum?.let{ resource ->
-            consumedResource1?.let{ value ->
-                DisplayResourceBox(planetModel = planetModel, resource = resource, value = value)
-            }
+    if (showDetails) {
+        val value = when (action) {
+            is Action.DistrictAction.ChangeDistrictMode -> stringResource(modeResource(action.newMode).nameResIdNominative)
+            is Action.SetProduction.InfrastructureProduction -> stringResource(action.setting.nameId)
+            is Action.SetProduction.RocketMaterialsProduction -> stringResource(action.setting.nameId)
+            is Action.SetProduction.ShipTypeBuild -> stringResource(action.setting.nameNominative)
+            else -> action.setting.toString()
         }
-        consumedResource2Enum?.let{ resource ->
-            consumedResource2?.let{ value ->
-                Text(" + ")
-                DisplayResourceBox(planetModel = planetModel, resource = resource, value = value)
-            }
-        }
-        if(consumedResource1Enum != null ){
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                contentDescription = "Arrow back",
-                tint = Color.Unspecified
-            )
-        }
-        producedResourceValue?.let{
-            DisplayResourceBox(planetModel = planetModel, resource = producedResource, value = it)
-        }
+        ConsoleAlertDialog(
+            onDismissRequest = { showDetails = false },
+            title = { Text(stringResource(R.string.districtPlannedAction)) },
+            text = {
+                Column {
+                    Text(actionDescriptionText(planetModel.getActionDescription(action)))
+                    Text(stringResource(R.string.districtPlannedValue, value))
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showDetails = false }) {
+                    Text(stringResource(R.string.planetDistrictListClose))
+                }
+            },
+        )
     }
 }
 
 @Composable
-private fun DisplayResourceBox(planetModel: PlanetViewModel, resource: Resource, value: Int){
-    Box(
-        modifier = Modifier
-            .clickable{
-                planetModel.changeResource(resource)
-                planetModel.showResourceInfoDialog(true)
-            }
-            .padding(horizontal = 8.dp)
-            .wrapContentWidth()
-    ) {
+internal fun ProductionLabelRow(
+    producedResource: Resource,
+    production: ProductionPreview,
+    planetModel: PlanetViewModel,
+    interactive: Boolean = true,
+    constructionCost: Int? = null,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        production.consumed.entries.forEachIndexed { index, (resource, quantity) ->
+            if (index > 0) Text("+")
+            DisplayResourceBox(planetModel, resource, quantity, interactive)
+        }
+        if (production.consumed.isNotEmpty()) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                contentDescription = null,
+            )
+        }
+        DisplayResourceBox(planetModel, producedResource, production.produced, interactive, constructionCost)
+    }
+}
+
+@Composable
+private fun DisplayResourceBox(
+    planetModel: PlanetViewModel,
+    resource: Resource,
+    value: Number,
+    interactive: Boolean,
+    constructionCost: Int? = null,
+) {
+    val modifier = if (interactive) {
+        Modifier.clickable {
+            planetModel.changeResource(resource)
+            planetModel.showResourceInfoDialog(true)
+        }
+    } else {
+        Modifier
+    }
+    Box(modifier.padding(horizontal = if (interactive) 8.dp else 4.dp).wrapContentWidth()) {
         Row(
             verticalAlignment = Alignment.CenterVertically
         ){
-            Text(value.toString())
-            Spacer(modifier = Modifier.width(8.dp))
+            val amount = remember(value) {
+                NumberFormat.getNumberInstance().apply { maximumFractionDigits = 2 }.format(value)
+            }
+            Text(constructionCost?.let { "$amount/$it" } ?: amount)
+            Spacer(modifier = Modifier.width(if (interactive) 8.dp else 4.dp))
             Image(
                 painter = painterResource(resource.icon),
-                contentDescription = "Resource icon",
+                contentDescription = stringResource(resource.nameResIdNominative),
                 modifier = Modifier.size(24.dp)
             )
         }
@@ -519,7 +426,7 @@ private fun DisplayResourceBox(planetModel: PlanetViewModel, resource: Resource,
 private fun <T : Enum<T>> SpinnerProductionRow(
     modifier: Modifier = Modifier,
     actionFunction: () -> Unit,
-    textOnButton: String = stringResource(R.string.setProduction),
+    textOnButton: String,
     enumClass: KClass<T>,
     onItemSelected: (T) -> Unit,
     excludedItems: Set<T> = emptySet(),
@@ -544,100 +451,6 @@ private fun <T : Enum<T>> SpinnerProductionRow(
             disabledItems = disabledItems,
             label = label
         )
-    }
-}
-
-@Composable
-private fun ModeSelector(
-    modifier: Modifier = Modifier,
-    district: District,
-    selectedMode: Enum<*>?,
-    onCheckedChange: (Enum<*>) -> Unit,
-    planetModel: PlanetViewModel
-) {
-    val openModes = planetModel.getUnlockedProductionModes(district)
-    val modes = when (district.type) {
-        DistrictEnum.PROSPECTORS -> listOf(
-            ProspectorsMode.METAL,
-            ProspectorsMode.ORGANIC_SEDIMENTS
-        )
-
-        DistrictEnum.INDUSTRIAL -> listOf(
-            IndustrialMode.INFRASTRUCTURE,
-            IndustrialMode.ROCKET_MATERIALS,
-            IndustrialMode.METAL
-        )
-
-        DistrictEnum.URBAN_CENTER -> listOf(
-            UrbanCenterMode.INFLUENCE,
-            UrbanCenterMode.RESEARCH
-        )
-
-        else -> return
-    }
-
-    Column (
-        modifier = modifier
-            .wrapContentWidth()
-            .width(IntrinsicSize.Max)
-    ){
-        modes.forEach { mode ->
-            val (label, resource) = when (mode) {
-                ProspectorsMode.METAL -> stringResource(R.string.metal) to Resource.METAL
-                IndustrialMode.METAL -> stringResource(R.string.metal) to Resource.METAL
-                ProspectorsMode.ORGANIC_SEDIMENTS -> stringResource(R.string.organic_sediments) to Resource.ORGANIC_SEDIMENTS
-                IndustrialMode.INFRASTRUCTURE -> stringResource(R.string.infrastructure) to Resource.INFRASTRUCTURE
-                IndustrialMode.ROCKET_MATERIALS -> stringResource(R.string.rocket_materials) to Resource.ROCKET_MATERIALS
-                UrbanCenterMode.INFLUENCE -> stringResource(R.string.influence) to Resource.INFLUENCE
-                UrbanCenterMode.RESEARCH -> stringResource(R.string.research) to Resource.RESEARCH
-                else -> return
-            }
-            val isForProspectors = mode is ProspectorsMode
-            val isEnabled = openModes.contains(mode)
-
-            ProductionLabelRow(
-                modifier = Modifier.wrapContentWidth(),
-                producedResource = resource,
-                planetModel = planetModel,
-                isForProspectors = isForProspectors
-            )
-
-            OptionRow(
-                modifier = Modifier.wrapContentWidth(),
-                text = label,
-                selected = selectedMode == mode,
-                onClick = { if (isEnabled) onCheckedChange(mode) },
-                enabled = isEnabled
-            )
-            HorizontalDivider(modifier = modifier.wrapContentWidth())
-            Spacer(modifier = Modifier.height(8.dp))
-        }
-    }
-}
-
-@Composable
-private fun OptionRow(
-    modifier: Modifier = Modifier,
-    text: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    enabled: Boolean
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier
-            .clickable { onClick() }
-            .wrapContentWidth()
-            .alpha(if (enabled) 1f else 0.5f)
-    ) {
-        RadioButton(
-            selected = selected,
-            onClick = onClick,
-            enabled = enabled
-
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(text = text)
     }
 }
 
@@ -671,7 +484,7 @@ fun <T : Enum<T>> DropdownSelector(
                 .padding(16.dp)
         )
 
-        ExposedDropdownMenu(
+        ConsoleDropdownMenu(
             modifier = Modifier
                 .width(IntrinsicSize.Min),
             expanded = expanded,

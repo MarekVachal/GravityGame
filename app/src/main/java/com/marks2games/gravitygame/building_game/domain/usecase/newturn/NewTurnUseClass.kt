@@ -3,6 +3,8 @@ package com.marks2games.gravitygame.building_game.domain.usecase.newturn
 import android.util.Log
 import com.marks2games.gravitygame.building_game.data.model.Action
 import com.marks2games.gravitygame.building_game.data.model.Empire
+import com.marks2games.gravitygame.building_game.data.model.Planet
+import com.marks2games.gravitygame.building_game.data.model.Resource
 import com.marks2games.gravitygame.building_game.data.model.Transport
 import com.marks2games.gravitygame.building_game.domain.usecase.newturn.utils.CalculateMetalCapacityUseCase
 import com.marks2games.gravitygame.building_game.domain.usecase.newturn.utils.CalculateOrganicSedimentsCapacityUseCase
@@ -65,22 +67,31 @@ class NewTurnUseClass @Inject constructor(
     private val updatePossibleEmpireResourcesIncomeUseCase: UpdatePossibleEmpireResourcesIncomeUseCase,
     private val calculatePlanetOSCapacityUseCase: CalculatePlanetOSCapacityUseCase,
     private val checkForResearchFinish: CheckForResearchFinishUseCase,
-    private val buildShip: BuildNewShipUseCase
+    private val buildShip: BuildNewShipUseCase,
+    private val tradeUseCase: TradeUseCase
 ) {
     operator fun invoke(
         empire: Empire,
         isPlanning: Boolean,
-        planetIds: List<Int> = emptyList()
+        planetIds: List<Int> = emptyList(),
+        onProductionInput: ((Resource, Planet) -> Unit)? = null,
     ): Pair<Empire, List<NewTurnError>> {
         //Log.d("NewTurn", "Starting new turn for empire: $empire")
         val errors: MutableList<NewTurnError> = mutableListOf()
+        val tradeResult = tradeUseCase.applyOrders(empire)
+        tradeResult.rejected.forEach { (action, reason) ->
+            errors.add(TradeError(action.planetId, reason))
+        }
+        val afterTrade = tradeResult.empire
         var expeditions = empire.expeditions
-        var tradepower = 0
-        var research = empire.research
+        var tradepower = afterTrade.tradePower
+        var research = afterTrade.research
         var scheduledTransports = empire.transports.toMutableList()
         val successfulTransports = mutableListOf<Transport>()
         val updatedTransports = empire.transports.toMutableList()
-        var updatedPlanets = empire.planets
+        var updatedPlanets = afterTrade.planets
+        val fleet = afterTrade.fleet.toMutableMap()
+        var nextFleetShipId = afterTrade.nextFleetShipId
 
         Log.d("Transport", "Scheduled transports: $scheduledTransports")
         Log.d("Transport", "Updated transports: $updatedTransports")
@@ -99,7 +110,7 @@ class NewTurnUseClass @Inject constructor(
         if(planetIds.isNotEmpty()){
             scheduledTransports = scheduledTransports.filter { it.planet1Id in planetIds || it.planet2Id in planetIds }.toMutableList()
         }
-        empire.planets.forEach { planet ->
+        afterTrade.planets.forEach { planet ->
             val result = transportOutUseCase.invoke(scheduledTransports, planet, isPlanning)
             val transportResults = result.second
             Log.d("Transport", "Transport results: $transportResults")
@@ -147,6 +158,7 @@ class NewTurnUseClass @Inject constructor(
             Log.d("NewTurn", "After planet organic sediments generation: ${updatedPlanet.toLogMap()}")
 
             //5 Generate OS
+            onProductionInput?.invoke(Resource.ORGANIC_SEDIMENTS, updatedPlanet)
             val generateOSResult = generateOrganicSedimentsUseCase.invoke(updatedPlanet, empire.technologies)
             updatedPlanet = updatedPlanet.copy(
                 organicSediment = generateOSResult.first,
@@ -168,6 +180,7 @@ class NewTurnUseClass @Inject constructor(
             )
             Log.d("NewTurn", "After prospectors metal generation: ${updatedPlanet.toLogMap()}")
 
+            onProductionInput?.invoke(Resource.METAL, updatedPlanet)
             val metalIndustrialProductionResult = generateMetalByIndustrialsUseCase.invoke(updatedPlanet, empire.technologies)
             updatedPlanet = updatedPlanet.copy(
                 metal = metalIndustrialProductionResult.first,
@@ -182,6 +195,7 @@ class NewTurnUseClass @Inject constructor(
             Log.d("NewTurn", "After influence generation: ${updatedPlanet.toLogMap()}")
 
             //8 Produce INFRASTRUCTURE
+            onProductionInput?.invoke(Resource.INFRASTRUCTURE, updatedPlanet)
             val infraResult = produceInfrastructureUseCase.invoke(updatedPlanet, planetActions, isPlanning, empire.technologies)
             Log.d("NewTurn", "Infrastructure result: $infraResult")
             when(infraResult){
@@ -305,6 +319,7 @@ class NewTurnUseClass @Inject constructor(
             Log.d("NewTurn", "After army maintenance: ${updatedPlanet.toLogMap()}")
 
             //11 Produce ROCKET MATERIALS
+            onProductionInput?.invoke(Resource.ROCKET_MATERIALS, updatedPlanet)
             val rocketMaterialsResult = produceRocketMaterialsUseCase.invoke(updatedPlanet, empire.technologies)
             when(rocketMaterialsResult){
                 is RocketMaterialsResult.Error -> if(isPlanning){
@@ -416,8 +431,6 @@ class NewTurnUseClass @Inject constructor(
             )
             Log.d("NewTurn", "After tradepower generation: ${updatedPlanet.toLogMap()}")
 
-            //18 Trade
-
             //19 Districts changes
             planetActions
                 .filterIsInstance<Action.DistrictAction.SettleDistrict>()
@@ -522,7 +535,11 @@ class NewTurnUseClass @Inject constructor(
             Log.d("NewTurn", "After development generation: ${updatedPlanet.toLogMap()}")
 
             //17 Build ship
-            updatedPlanet = buildShip.invoke(updatedPlanet)
+            if (!isPlanning) {
+                val (planetAfterBuilding, ship) = buildShip(updatedPlanet)
+                updatedPlanet = planetAfterBuilding
+                if (ship != null) fleet[nextFleetShipId--] = ship
+            }
 
             //20 Transport In
             val transportsForPlanet = successfulTransports.filter {
@@ -557,16 +574,20 @@ class NewTurnUseClass @Inject constructor(
             if(isPlanning){
                 Log.d("PlanIncome", "Planet income calculation started.")
                 updatedPlanet = updatedPlanet.copy(
-                    planetResourcesPossibleIncome = updatePossiblePlanetResourcesIncomeUseCase.invoke(updatedPlanet, planet)
+                    planetResourcesPossibleIncome = updatePossiblePlanetResourcesIncomeUseCase.invoke(
+                        updatedPlanet, empire.planets.first { it.id == planet.id }
+                    )
                 )
             }
             Log.d("NewTurn", "Updated planet after updatedPlanet: ${updatedPlanet.toLogMap()}")
             updatedPlanet
         }
 
-        var updatedEmpire = empire.copy(
+        var updatedEmpire = afterTrade.copy(
             expeditions = expeditions,
             planets = updatedPlanets,
+            fleet = fleet.toMap(),
+            nextFleetShipId = nextFleetShipId,
             tradePower = tradepower,
             research = research,
             transports = updatedTransports.toList()

@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.Color
 import com.marks2games.gravitygame.R
 import com.marks2games.gravitygame.building_game.data.model.Action
 import com.marks2games.gravitygame.building_game.data.model.District
+import com.marks2games.gravitygame.building_game.data.model.productionMode
 import com.marks2games.gravitygame.building_game.data.model.DistrictEnum
 import com.marks2games.gravitygame.building_game.data.model.Empire
 import com.marks2games.gravitygame.building_game.data.model.IndustrialMode
@@ -17,11 +18,13 @@ import com.marks2games.gravitygame.building_game.data.model.ProspectorsMode
 import com.marks2games.gravitygame.building_game.data.model.Resource
 import com.marks2games.gravitygame.building_game.data.model.RocketMaterialsSetting
 import com.marks2games.gravitygame.building_game.data.model.TechnologyEnum
-import com.marks2games.gravitygame.building_game.data.model.Trade
 import com.marks2games.gravitygame.building_game.data.model.Transport
 import com.marks2games.gravitygame.building_game.data.model.UrbanCenterMode
 import com.marks2games.gravitygame.building_game.data.util.ActionDescriptionData
 import com.marks2games.gravitygame.building_game.domain.usecase.newturn.NewTurnUseClass
+import com.marks2games.gravitygame.building_game.domain.usecase.newturn.ProduceInfrastructureUseCase
+import com.marks2games.gravitygame.building_game.domain.usecase.newturn.ProduceRocketMaterialsUseCase
+import com.marks2games.gravitygame.building_game.domain.usecase.newturn.utils.CalculatePlanetCost
 import com.marks2games.gravitygame.building_game.domain.usecase.newturn.utils.UpdateDistrictsForSettleUseCase
 import com.marks2games.gravitygame.building_game.domain.usecase.technology.GetTechnologyPriceUseCase
 import com.marks2games.gravitygame.building_game.domain.usecase.technology.GetUnlockedProductionModesUseCase
@@ -34,7 +37,6 @@ import com.marks2games.gravitygame.building_game.domain.usecase.useractions.AddI
 import com.marks2games.gravitygame.building_game.domain.usecase.useractions.AddProgressProductionActionUseCase
 import com.marks2games.gravitygame.building_game.domain.usecase.useractions.AddResearchProductionActionUseCase
 import com.marks2games.gravitygame.building_game.domain.usecase.useractions.AddRocketMaterialsProductionActionUseCase
-import com.marks2games.gravitygame.building_game.domain.usecase.useractions.AddTradeActionUseCase
 import com.marks2games.gravitygame.building_game.domain.usecase.useractions.AddTransportActionUseCase
 import com.marks2games.gravitygame.building_game.domain.usecase.useractions.BuildDistrictActionUseCase
 import com.marks2games.gravitygame.building_game.domain.usecase.useractions.ChangeDistrictModeActionUseCase
@@ -72,6 +74,9 @@ import javax.inject.Inject
 @HiltViewModel
 class PlanetViewModel @Inject constructor(
     private val newTurnUseCase: NewTurnUseClass,
+    private val produceInfrastructure: ProduceInfrastructureUseCase,
+    private val produceRocketMaterials: ProduceRocketMaterialsUseCase,
+    private val calculatePlanetCost: CalculatePlanetCost,
     override val updateOffset: UpdateOffsetUseCase,
     override val updateButtonSize: UpdateButtonSizeUseCase,
     override val updateMinScale: UpdateMinScaleUseCase,
@@ -87,7 +92,6 @@ class PlanetViewModel @Inject constructor(
     private val addProgressProductionActionUseCase: AddProgressProductionActionUseCase,
     private val addResearchProductionActionUseCase: AddResearchProductionActionUseCase,
     private val addRocketMaterialsProductionActionUseCase: AddRocketMaterialsProductionActionUseCase,
-    private val addTradeActionUseCase: AddTradeActionUseCase,
     private val addTransportActionUseCase: AddTransportActionUseCase,
     private val buildDistrictActionUseCase: BuildDistrictActionUseCase,
     private val changeDistrictModeActionUseCase: ChangeDistrictModeActionUseCase,
@@ -123,12 +127,17 @@ class PlanetViewModel @Inject constructor(
     val planetUiState = _planetUiState.asStateFlow()
 
     fun launchPlanetScreen(planetId: Int?, empire: Empire, testEmpire: Empire){
+        val productionInputs = mutableMapOf<Resource, Planet>()
+        val result = newTurnUseCase(empire, true) { resource, planet ->
+            if (planet.id == planetId) productionInputs[resource] = planet
+        }
         _planetUiState.update { state ->
             state.copy(
                 planetId = planetId,
                 empire = empire,
                 testEmpire = testEmpire,
-                errors = newTurnUseCase.invoke(empire, true).second,
+                errors = result.second,
+                productionInputs = productionInputs,
                 transports = createTransports.invoke(empire, planetId),
                 actions = empire.actions.filter{it.planetId == planetId}
             )
@@ -136,6 +145,15 @@ class PlanetViewModel @Inject constructor(
         val planet = empire.planets.find { it.id == planetId }
         updateDistrictNodes(planet)
     }
+    fun renamePlanet(planetId: Int, name: String) {
+        _planetUiState.update {
+            it.copy(
+                empire = it.empire?.withPlanetName(planetId, name),
+                testEmpire = it.testEmpire?.withPlanetName(planetId, name),
+            )
+        }
+    }
+
     fun updateDistrictNodes(planet: Planet?){
         val districts = planet?.let{
             updateDistrictsForSettle.invoke(planet.districts, planet)
@@ -190,10 +208,6 @@ class PlanetViewModel @Inject constructor(
 
     fun getLockedShips(): Set<ShipType> {
         return getLockedShipsUseCase.invoke(planetUiState.value.empire?.technologies)
-    }
-
-    fun updateBuildingShip(selectedShip: ShipType){
-        _planetUiState.update { it.copy(buildingShip = selectedShip) }
     }
 
     fun isErrorListEmpty(): Boolean {
@@ -282,6 +296,9 @@ class PlanetViewModel @Inject constructor(
             testTurn(updatedEmpire)
         }
     }
+
+    fun getColonizationCost(empire: Empire): Int =
+        calculatePlanetCost(empire.planetsCount, empire.technologies)
 
     fun getTechnologyPrice(): Int{
         return getTechnologyPrice.invoke(
@@ -375,61 +392,26 @@ class PlanetViewModel @Inject constructor(
     }
 
     fun openDistrictDetails(district: District) {
-        val planet = planetUiState.value.empire?.planets?.find { it.id == planetUiState.value.planetId }
-        if (planet == null) {
-            return
-        }
-        val modeIsSelected = when (district) {
-            is District.Industrial -> {
-                when(district.mode){
-                    IndustrialMode.ROCKET_MATERIALS -> IndustrialMode.ROCKET_MATERIALS
-                    IndustrialMode.INFRASTRUCTURE -> IndustrialMode.INFRASTRUCTURE
-                    IndustrialMode.METAL -> IndustrialMode.METAL
-                }
-            }
+        if (currentPlanet() == null) return
+        _planetUiState.update { it.copy(isDistrictDialogShown = true, districtForDialog = district) }
+    }
 
-            is District.Prospectors -> {
-                when(district.mode){
-                    ProspectorsMode.METAL -> ProspectorsMode.METAL
-                    ProspectorsMode.ORGANIC_SEDIMENTS -> ProspectorsMode.ORGANIC_SEDIMENTS
-                }
-            }
-
-            is District.UrbanCenter -> {
-                when(district.mode){
-                    UrbanCenterMode.INFLUENCE -> UrbanCenterMode.INFLUENCE
-                    UrbanCenterMode.RESEARCH -> UrbanCenterMode.RESEARCH
-                }
-            }
-
-            else -> null
-        }
-
-        _planetUiState.update { state ->
-            state.copy(
-                isDistrictDialogShown = true,
-                districtForDialog = district,
-                modeIsChecked = modeIsSelected,
-                armyProductionSet = planet.armyConstructionSetting.toString(),
-                expeditionsProductionSet = planet.expeditionsSetting.toString(),
-                progressProductionSet = planet.progressSetting.toString(),
-                researchProductionSet = planet.researchSetting.toString(),
-                infrastructureProductionSet = planet.infrastructureSetting,
-                rocketMaterialsProductionSet = planet.rocketMaterialsSetting,
-                buildingShip = planet.buildingShip
-            )
-        }
+    private fun currentPlanet(): Planet? = planetUiState.value.let { state ->
+        state.empire?.planets?.find { it.id == state.planetId }
     }
 
     fun testTurn(empire: Empire?){
         empire?.let{ empire ->
             planetUiState.value.planetId?.let{
-                val result =
-                    newTurnUseCase.invoke(empire, true, listOf(it))
+                val productionInputs = mutableMapOf<Resource, Planet>()
+                val result = newTurnUseCase(empire, true, listOf(it)) { resource, planet ->
+                    productionInputs[resource] = planet
+                }
                 _planetUiState.update { state ->
                     state.copy(
                         testEmpire = result.first,
-                        errors = result.second
+                        errors = result.second,
+                        productionInputs = productionInputs
                     )
                 }
             }
@@ -444,96 +426,91 @@ class PlanetViewModel @Inject constructor(
         ).show()
     }
 
-    private fun updateStatesAfterActionAdded(newActions: List<Action>, context: Context){
-        _planetUiState.update { state ->
-            state.copy(
-                actions = newActions
-            )
-        }
-        val updatedEmpire = planetUiState.value.empire?.copy(
-            actions = updateEmpireList.invoke(
-                newActions,
-                planetUiState.value.empire?.actions ?: emptyList(),
-                planetUiState.value.planetId
-            )
-        )
+    private fun updateStatesAfterActionAdded(newActions: List<Action>, context: Context) {
+        updatePlannedActions(newActions)
         callToast(context)
-        updatedEmpire?.let {
-            testTurn(it)
+    }
+
+    private fun updatePlannedActions(newActions: List<Action>) {
+        val state = planetUiState.value
+        if (newActions == state.actions) return
+        _planetUiState.update { it.copy(actions = newActions) }
+        testTurn(state.empire?.copy(
+            actions = updateEmpireList(newActions, state.empire.actions, state.planetId)
+        ))
+    }
+
+    private fun <T> updatePlannedSetting(
+        value: T,
+        original: T,
+        matches: (Action) -> Boolean,
+        plan: (List<Action>) -> List<Action>,
+    ) {
+        val actions = planetUiState.value.actions
+        if (value == original) {
+            updatePlannedActions(actions.filterNot(matches))
+            return
         }
+        val pending = actions.lastOrNull(matches)
+        val pendingValue = if (pending is Action.DistrictAction.ChangeDistrictMode) pending.newMode else pending?.setting
+        if (pendingValue != value) updatePlannedActions(plan(actions))
     }
 
-    fun addShipTypeBuildAction(context: Context, value: ShipType) {
-        val newActions = addShipTypeBuildAction.invoke(
-            planetUiState.value.actions,
-            planetUiState.value.planetId,
-            value
-        )
-        updateStatesAfterActionAdded(newActions, context)
-
+    fun addShipTypeBuildAction(value: ShipType) {
+        val planet = currentPlanet() ?: return
+        updatePlannedSetting(value, planet.buildingShip, { action ->
+            action is Action.SetProduction.ShipTypeBuild && action.planetId == planet.id
+        }) { actions -> addShipTypeBuildAction.invoke(actions, planet.id, value) }
     }
 
-    fun addArmyProductionAction(context: Context, value: Int) {
-        val newActions = addArmyProductionActionUseCase.invoke(
-            planetUiState.value.actions,
-            planetUiState.value.planetId,
-            value
-        )
-        updateStatesAfterActionAdded(newActions, context)
+    fun addArmyProductionAction(value: Int) {
+        val planet = currentPlanet() ?: return
+        val original = planet.armyConstructionSetting
+        updatePlannedSetting(value, original, { action ->
+            action is Action.SetProduction.ArmyProduction && action.planetId == planet.id
+        }) { actions -> addArmyProductionActionUseCase(actions, planet.id, value) }
     }
 
-    fun addExpeditionProductionAction(context: Context, value: Int) {
-        val newActions = addExpeditionProductionActionUseCase.invoke(
-            planetUiState.value.actions,
-            planetUiState.value.planetId,
-            value
-        )
-        updateStatesAfterActionAdded(newActions, context)
+    fun addExpeditionProductionAction(value: Int) {
+        val planet = currentPlanet() ?: return
+        val original = planet.expeditionsSetting
+        updatePlannedSetting(value, original, { action ->
+            action is Action.SetProduction.ExpeditionProduction && action.planetId == planet.id
+        }) { actions -> addExpeditionProductionActionUseCase(actions, planet.id, value) }
     }
 
-    fun addInfrastructureProductionAction(context: Context, value: InfrastructureSetting) {
-        val newActions = addInfrastructureProductionActionUseCase.invoke(
-            planetUiState.value.actions,
-            planetUiState.value.planetId,
-            value
-        )
-        updateStatesAfterActionAdded(newActions, context)
+    fun addInfrastructureProductionAction(value: InfrastructureSetting, districtId: Int) {
+        val planet = currentPlanet() ?: return
+        val original = (planet.districts.find { it.districtId == districtId } as? District.Industrial)
+            ?.infrastructureSetting ?: planet.infrastructureSetting
+        updatePlannedSetting(value, original, { action ->
+            action is Action.SetProduction.InfrastructureProduction && action.planetId == planet.id && action.districtId == districtId
+        }) { actions -> addInfrastructureProductionActionUseCase(actions, planet.id, value, districtId) }
     }
 
-    fun addProgressProductionAction(context: Context, value: Int) {
-        val newActions = addProgressProductionActionUseCase.invoke(
-            planetUiState.value.actions,
-            planetUiState.value.planetId,
-            value
-        )
-        updateStatesAfterActionAdded(newActions, context)
+    fun addProgressProductionAction(value: Int) {
+        val planet = currentPlanet() ?: return
+        val original = planet.progressSetting
+        updatePlannedSetting(value, original, { action ->
+            action is Action.SetProduction.ProgressProduction && action.planetId == planet.id
+        }) { actions -> addProgressProductionActionUseCase(actions, planet.id, value) }
     }
 
-    fun addResearchProductionAction(context: Context, value: Int) {
-        val newActions = addResearchProductionActionUseCase.invoke(
-            planetUiState.value.actions,
-            planetUiState.value.planetId,
-            value
-        )
-        updateStatesAfterActionAdded(newActions, context)
+    fun addResearchProductionAction(value: Int) {
+        val planet = currentPlanet() ?: return
+        val original = planet.researchSetting
+        updatePlannedSetting(value, original, { action ->
+            action is Action.SetProduction.ResearchProduction && action.planetId == planet.id
+        }) { actions -> addResearchProductionActionUseCase(actions, planet.id, value) }
     }
 
-    fun addRocketMaterialsProductionAction(context: Context, value: RocketMaterialsSetting) {
-        val newActions = addRocketMaterialsProductionActionUseCase.invoke(
-            planetUiState.value.actions,
-            planetUiState.value.planetId,
-            value
-        )
-        updateStatesAfterActionAdded(newActions, context)
-    }
-
-    fun addTradeAction(context: Context, trade: Trade) {
-        val newActions = addTradeActionUseCase.invoke(
-            planetUiState.value.actions,
-            planetUiState.value.planetId,
-            trade
-        )
-        updateStatesAfterActionAdded(newActions, context)
+    fun addRocketMaterialsProductionAction(value: RocketMaterialsSetting, districtId: Int) {
+        val planet = currentPlanet() ?: return
+        val original = (planet.districts.find { it.districtId == districtId } as? District.Industrial)
+            ?.rocketMaterialsSetting ?: planet.rocketMaterialsSetting
+        updatePlannedSetting(value, original, { action ->
+            action is Action.SetProduction.RocketMaterialsProduction && action.planetId == planet.id && action.districtId == districtId
+        }) { actions -> addRocketMaterialsProductionActionUseCase(actions, planet.id, value, districtId) }
     }
 
     fun addTransportAction(context: Context, transport: Transport) {
@@ -555,28 +532,16 @@ class PlanetViewModel @Inject constructor(
         updateStatesAfterActionAdded(newActions, context)
     }
 
-    fun updateModeIsChecked(mode: Enum<*>) {
-        _planetUiState.update { state ->
-            state.copy(
-                modeIsChecked = mode
-            )
-        }
-    }
+    fun changeDistrictModeAction(districtId: Int, mode: Enum<*>) {
+        val planet = currentPlanet() ?: return
+        val district = planet.districts.find { it.districtId == districtId } ?: return
+        val original = district.productionMode ?: return
+        if (mode != original && mode !in getUnlockedProductionModes(district)) return
 
-    fun changeDistrictModeAction(
-        district: DistrictEnum,
-        districtId: Int,
-        mode: Enum<*>?,
-        context: Context
-    ) {
-        val newActions = changeDistrictModeActionUseCase.invoke(
-            planetUiState.value.actions,
-            planetUiState.value.planetId,
-            districtId,
-            district,
-            mode
-        )
-        updateStatesAfterActionAdded(newActions, context)
+        updatePlannedSetting(mode, original, { action ->
+            action is Action.DistrictAction.ChangeDistrictMode &&
+                action.planetId == planet.id && action.districtId == districtId
+        }) { actions -> changeDistrictModeActionUseCase(actions, planet.id, districtId, district.type, mode) }
     }
 
     fun settleDistrictAction(context: Context, districtId: Int?){
@@ -601,14 +566,6 @@ class PlanetViewModel @Inject constructor(
         updateStatesAfterActionAdded(newActions, context)
     }
 
-    fun updateRocketMaterialsSetting(setting: RocketMaterialsSetting) {
-        _planetUiState.update { state ->
-            state.copy(
-                rocketMaterialsProductionSet = setting
-            )
-        }
-    }
-
     fun updateDistrictToBuild(district: DistrictEnum) {
         _planetUiState.update { state ->
             state.copy(
@@ -617,32 +574,86 @@ class PlanetViewModel @Inject constructor(
         }
     }
 
-    fun updateInfrastructureSetting(setting: InfrastructureSetting) {
-        _planetUiState.update { state ->
-            state.copy(
-                infrastructureProductionSet = setting
-            )
-        }
+    internal fun plannedProduction(resource: Resource, amount: Int): ProductionPreview {
+        val (output, firstAmount, secondAmount) = getResourceValue(resource, false)
+        val (first, second) = getConsumedResource(resource, false)
+        val scale = amount.toDouble() / (output ?: 1)
+        return ProductionPreview(amount, buildMap {
+            if (first != null && firstAmount != null) put(first, firstAmount * scale)
+            if (second != null && secondAmount != null) put(second, secondAmount * scale)
+        })
     }
 
-    fun updateIntProductionState(resource: Resource, value: String) {
-        _planetUiState.update { state ->
-            when (resource) {
-                Resource.ARMY -> state.copy(armyProductionSet = value)
-                Resource.EXPEDITIONS -> state.copy(expeditionsProductionSet = value)
-                Resource.RESEARCH -> state.copy(researchProductionSet = value)
-                Resource.PROGRESS -> state.copy(progressProductionSet = value)
-                else -> state
+    internal fun modeProduction(
+        planet: Planet,
+        district: District,
+        mode: Enum<*>,
+        resource: Resource,
+        state: PlanetUiState,
+    ): ProductionPreview {
+        val input = state.productionInputs[resource] ?: planet
+        val configured = input.districts.firstOrNull { it.districtId == district.districtId } ?: district
+        val candidate = when {
+            configured is District.Industrial && mode is IndustrialMode -> configured.copy(mode = mode, isWorking = true)
+            configured is District.Prospectors && mode is ProspectorsMode -> configured.copy(mode = mode, isWorking = true)
+            configured is District.UrbanCenter && mode is UrbanCenterMode -> configured.copy(mode = mode, isWorking = true)
+            else -> return ProductionPreview(0, emptyMap())
+        }
+        if (mode == UrbanCenterMode.RESEARCH) {
+            val amount = state.actions.filterIsInstance<Action.SetProduction.ResearchProduction>()
+                .lastOrNull { it.planetId == planet.id }?.setting ?: planet.researchSetting
+            return plannedProduction(resource, amount)
+        }
+
+        val recipe = candidate.generateResources()
+        val capacity = recipe.produced[resource] ?: 0
+        fun preview(output: Int, base: Int): ProductionPreview {
+            val scale = if (capacity > 0) base.toDouble() / capacity else 0.0
+            return ProductionPreview(output, recipe.consumed.mapValues { (_, quantity) -> quantity * scale })
+        }
+
+        if (candidate is District.Industrial &&
+            (mode == IndustrialMode.INFRASTRUCTURE || mode == IndustrialMode.ROCKET_MATERIALS)
+        ) {
+            val infrastructure = mode == IndustrialMode.INFRASTRUCTURE
+            val setting = if (infrastructure) {
+                (candidate.infrastructureSetting ?: input.infrastructureSetting).name
+            } else {
+                (candidate.rocketMaterialsSetting ?: input.rocketMaterialsSetting).name
             }
+            if (setting == InfrastructureSetting.NOTHING.name) return preview(0, 0)
+            if (setting == InfrastructureSetting.MAXIMUM.name) return preview(capacity, capacity)
+
+            val scenario = input.copy(districts = input.districts.map {
+                if (it.districtId == candidate.districtId) candidate else it
+            })
+            var forecast = preview(0, 0)
+            val onProduction: (Int, Int, Int) -> Unit = { districtId, produced, base ->
+                if (districtId == candidate.districtId) forecast = preview(produced, base)
+            }
+            val technologies = state.empire?.technologies.orEmpty()
+            if (infrastructure) {
+                produceInfrastructure(scenario, state.actions, false, technologies, onProduction)
+            } else {
+                produceRocketMaterials(scenario, technologies, onProduction)
+            }
+            return forecast
         }
-    }
 
-    fun getConsumedResource(resource: Resource, isForProspectors: Boolean): Pair<Resource?, Resource?>{
-        return getConsumedResource.invoke(resource, isForProspectors)
-    }
-
-    fun getResourceValue(resource: Resource, isForProspectors: Boolean): Triple<Int?, Int?, Int?>{
-        return getResourceValue.invoke(resource, isForProspectors)
+        val available = when (candidate) {
+            is District.Prospectors -> if (mode == ProspectorsMode.METAL) {
+                planet.planetMetal
+            } else {
+                input.planetOrganicSediments.toInt()
+            }
+            is District.Industrial -> {
+                val required = recipe.consumed[Resource.ORGANIC_SEDIMENTS] ?: 0
+                if (required > 0) (input.organicSediment / required * capacity).toInt() else capacity
+            }
+            else -> capacity
+        }
+        val output = available.coerceIn(0, capacity)
+        return preview(output, output)
     }
 
     fun calculateMaxProgressProduction(planet: Planet): Int{
@@ -689,3 +700,8 @@ class PlanetViewModel @Inject constructor(
         }
     }
 }
+
+internal data class ProductionPreview(
+    val produced: Int,
+    val consumed: Map<Resource, Double>,
+)

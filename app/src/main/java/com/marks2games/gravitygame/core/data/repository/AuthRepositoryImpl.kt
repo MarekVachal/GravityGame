@@ -60,6 +60,7 @@ class AuthRepositoryImpl @Inject constructor(
         } catch (e: Exception) {
             Log.e(TAG_AUTH, "[$trace] FAIL Google sign-in", e)
             Sentry.captureException(e)
+            throw e
         } finally {
             Log.i(TAG_AUTH, "[$trace] END Google sign-in")
         }
@@ -118,22 +119,20 @@ class AuthRepositoryImpl @Inject constructor(
                 ?: return // Credential Manager cancelled the operation.
 
             val credential = GoogleAuthProvider.getCredential(token, null)
-            auth.currentUser?.linkWithCredential(credential)?.await()
-            Log.i(TAG_AUTH, "[$trace] LINK SUCCESS -> calling onUserUpdated()")
+            val user = checkNotNull(auth.currentUser)
+            try {
+                user.linkWithCredential(credential).await()
+                setHasSignInUseCase(true)
+            } catch (_: FirebaseAuthUserCollisionException) {
+                authenticateWithFirebase(idToken = token, trace = trace)
+            }
             onUserUpdated()
-
-        } catch (_: FirebaseAuthUserCollisionException) {
-            // account already exists -> fallback to sign-in
-            Log.w(TAG_AUTH, "[$trace] COLLISION -> fallback to authenticateWithFirebase()")
-            val token = googleAuthHelper.getGoogleIdToken(trace)
-                ?: return // Credential Manager cancelled the operation.
-            authenticateWithFirebase(idToken = token, trace = trace)
-
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.e(TAG_AUTH, "[$trace] LINK FAIL", e)
             Sentry.captureException(e)
+            throw e
         } finally {
             Log.i(TAG_AUTH, "[$trace] END link flow")
         }
@@ -151,6 +150,7 @@ class AuthRepositoryImpl @Inject constructor(
                 .clearCredentialState(ClearCredentialStateRequest())
             Log.i(TAG_AUTH, "[$trace] CredentialManager.clearCredentialState SUCCESS")
         }.onFailure {
+            if (it is CancellationException) throw it
             Log.e(TAG_AUTH, "[$trace] CredentialManager.clearCredentialState FAIL", it)
             Sentry.captureException(it)
         }
@@ -210,9 +210,8 @@ class AuthRepositoryImpl @Inject constructor(
             throw e
         } catch (e: Exception) {
             // If this fails, it’s usually SHA / OAuth mismatch or invalid token.
-            Log.e(TAG_FB, "[$trace] FAIL Firebase signInWithCredential -> fallback anonymousSignIn()", e)
-            Sentry.captureException(e)
-            anonymousSignIn()
+            Log.e(TAG_FB, "[$trace] FAIL Firebase signInWithCredential", e)
+            throw e
         } finally {
             Log.i(TAG_FB, "[$trace] END Firebase signIn")
         }

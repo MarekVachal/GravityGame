@@ -19,6 +19,7 @@ import com.marks2games.gravitygame.core.domain.usecases.sharedRepository.GetHasS
 import com.marks2games.gravitygame.core.ui.utils.UiEvent
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.sentry.Sentry
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -179,8 +180,14 @@ class MainMenuViewModel @Inject constructor(
 
     fun signInWithGoogle(){
         viewModelScope.launch {
-            signInWithGoogleUseCase.invoke()
-            getUserImage()
+            try {
+                signInWithGoogleUseCase.invoke()
+                getUserImage()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _uiEvent.emit(UiEvent.ShowSnackbar(R.string.googleSignInFailed))
+            }
         }
         showSignInDialog(false)
     }
@@ -251,8 +258,7 @@ class MainMenuViewModel @Inject constructor(
         }
         try {
             context.startActivity(intent)
-        } catch (e: ActivityNotFoundException) {
-            Sentry.captureException(e)
+        } catch (_: ActivityNotFoundException) {
             Toast.makeText(context, context.getString(R.string.errorToOpenMail), Toast.LENGTH_LONG).show()
         }
     }
@@ -273,8 +279,7 @@ class MainMenuViewModel @Inject constructor(
         return try {
             context.startActivity(intent)
             true
-        } catch (e: ActivityNotFoundException) {
-            Sentry.captureException(e)
+        } catch (_: ActivityNotFoundException) {
             false
         }
     }
@@ -287,7 +292,7 @@ class MainMenuViewModel @Inject constructor(
             context.startActivity(intent)
         } catch (e: Exception) {
             Toast.makeText(context, context.getString(errorMessageId), Toast.LENGTH_LONG).show()
-            Sentry.captureException(e)
+            if (e !is ActivityNotFoundException) Sentry.captureException(e)
         }
     }
 

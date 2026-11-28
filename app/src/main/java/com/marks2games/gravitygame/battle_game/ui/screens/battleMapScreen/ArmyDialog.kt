@@ -19,10 +19,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import com.marks2games.gravitygame.ui.theme.ConsoleButton as Button
+import com.marks2games.gravitygame.ui.theme.ConsolePanel as Card
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -120,7 +119,7 @@ fun ArmyDialog(
                 modifier = modifier
                     .verticalScroll(rememberScrollState())
                     .wrapContentSize(),
-                shape = RoundedCornerShape(16.dp)
+                shape = MaterialTheme.shapes.large
             ) {
                 Box(
                     contentAlignment = Alignment.Center,
@@ -260,7 +259,7 @@ fun ArmyDialog(
                                     .fillMaxWidth(0.8f)
                                     .border(
                                         width = 2.dp,
-                                        shape = RoundedCornerShape(16.dp),
+                                        shape = MaterialTheme.shapes.large,
                                         color = MaterialTheme.colorScheme.onPrimaryContainer
                                     )
                                     .padding(start = 8.dp, end = 8.dp),
@@ -316,6 +315,8 @@ fun ArmyDialogRow(
     weightOfButtons: Float,
     isInfo: Boolean
 ) {
+    val snapshot by battleModel.battleSnapshot.collectAsState()
+    val enemyShips = endLocation?.let { snapshot.locations.getOrNull(it)?.countEnemyShipsByType(shipType) } ?: 0
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier.wrapContentWidth()
@@ -349,11 +350,7 @@ fun ArmyDialogRow(
         }
 
         Text(
-            text = battleModel.getNumberOfShip(
-                location = endLocation,
-                shipType = shipType,
-                isForEnemy = true
-            ).toString(),
+            text = enemyShips.toString(),
             textAlign = TextAlign.Center,
             modifier = Modifier
                 .weight(weightOfNumbers)

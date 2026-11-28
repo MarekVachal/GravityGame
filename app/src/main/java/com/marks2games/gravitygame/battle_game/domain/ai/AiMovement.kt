@@ -1,235 +1,258 @@
 package com.marks2games.gravitygame.battle_game.domain.ai
 
-import android.util.Log
-import com.marks2games.gravitygame.battle_game.ui.maps.BattleMap
 import com.marks2games.gravitygame.battle_game.data.model.Location
+import com.marks2games.gravitygame.battle_game.data.model.enum_class.Players
+import com.marks2games.gravitygame.battle_game.domain.Battlefield
+import com.marks2games.gravitygame.battle_game.domain.calculateBattle
 import com.marks2games.gravitygame.core.data.model.Ship
 import com.marks2games.gravitygame.core.data.model.enum_class.ShipType
-import com.marks2games.gravitygame.battle_game.data.model.deepCopy
-import com.marks2games.gravitygame.battle_game.data.model.enum_class.Players
-import com.marks2games.gravitygame.battle_game.domain.calculateBattle
-import com.marks2games.gravitygame.battle_game.ui.screens.battleMapScreen.BattleViewModel
-import kotlinx.coroutines.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import kotlin.random.Random
 
-data class GameState(
-    val locationList: List<Location>,
-    val battleModel: BattleViewModel,
-    val gameMap: BattleMap
-)
-
-data class Move(val ship: Ship, val targetLocation: Int)
-
-class MCTS(private val iterations: Int, private val difficulty: Int) {
-
-    suspend fun findBestMove(
-        initialState: GameState,
+/** Searches legal fleet deployments on immutable copies of the live battle snapshot. */
+class AiMovement(private val random: Random = Random.Default) {
+    suspend fun planTurn(
+        locations: List<Location>,
+        battlefield: Battlefield,
         player: Players,
-        opponent: Players
-    ): GameState {
-        val mapOfMovement: Map<Int, GameState> = simulate(
-            state = initialState,
-            iterate = iterations,
-            player = player,
-            opponent = opponent
-        )
-        val sortedMap: Map<Int, GameState> = mapOfMovement.toSortedMap(compareByDescending { it })
-        val chosenStates: List<GameState> = sortedMap.entries
-            .take(difficulty)
-            .map { it.value }
-        Log.d("Best move", "$chosenStates")
-        return chosenStates.random()
+        opponent: Players,
+        difficulty: AiDifficulty,
+    ): List<Location> = withContext(Dispatchers.Default) {
+        Planner(locations, battlefield, player, opponent, difficulty, random).plan()
     }
 
-    private suspend fun simulate(
-        state: GameState,
-        iterate: Int,
-        player: Players,
-        opponent: Players
-    ): Map<Int, GameState> = coroutineScope {
-        val mapOfScoredState: MutableMap<Int, GameState> = mutableMapOf()
+    private class Planner(
+        private val initial: List<Location>,
+        field: Battlefield,
+        private val human: Players,
+        private val ai: Players,
+        private val difficulty: AiDifficulty,
+        private val random: Random,
+    ) {
+        private val indexById = initial.mapIndexed { index, location -> location.id to index }.toMap()
+        private val home = indexById.getValue(field.baseOf(ai))
+        private val target = indexById.getValue(field.baseOf(human))
+        private val limit = field.shipLimitOnPosition
+        private val routes = initial.map { location -> location.getConnectionsList().mapNotNull(indexById::get) }
+        private val stepsToTarget = distancesToTarget()
+        private val beamSize = when (difficulty) {
+            AiDifficulty.EASY -> 6
+            AiDifficulty.MEDIUM -> 20
+            AiDifficulty.HARD -> 36
+        }
 
-        val deferredResults = (1..iterate).map {
-            async(Dispatchers.Default) {
-                val movedState = state.deepCopy()
-                movedState.generateTurnMove()
-                val score = movedState.evaluateGameState(player = player, opponent = opponent)
-                score to movedState
+        private data class UnitAt(val ship: Ship, val origin: Int)
+        private data class Candidate(val board: List<Location>, val score: Int)
+        private data class Evaluation(val moves: List<Location>, val score: Int)
+
+        suspend fun plan(): List<Location> {
+            val reset = initial.map { location ->
+                location.copy(enemyShipList = location.enemyShipList.map {
+                    it.withMovement(currentPosition = location.id, startingPosition = location.id, hasMoved = false)
+                }, enemyAcceptableLost = 1)
+            }
+            val units = reset.flatMapIndexed { index, location ->
+                location.enemyShipList.map { UnitAt(it, index) }
+            }
+            val prioritized = units.sortedByDescending {
+                if (it.ship.type == ShipType.WARPER) Int.MAX_VALUE else shipValue(it.ship)
+            }
+            val orders = when (difficulty) {
+                AiDifficulty.EASY -> listOf(units.shuffled(random))
+                AiDifficulty.MEDIUM -> listOf(prioritized)
+                AiDifficulty.HARD -> listOf(prioritized, prioritized.reversed())
+            }
+
+            val finalists = orders.flatMap { search(reset, it) }
+                .filter { board -> board.all { it.enemyShipList.size <= limit } }
+                .distinctBy(::deploymentKey)
+            if (finalists.isEmpty()) return reset
+
+            val evaluations = finalists.map {
+                currentCoroutineContext().ensureActive()
+                evaluate(it)
+            }.sortedByDescending { it.score }
+            val best = evaluations.first()
+            return if (difficulty == AiDifficulty.EASY && best.score < terminalScore) {
+                evaluations.take(4).filter { it.score >= best.score - 45 }.random(random).moves
+            } else best.moves
+        }
+
+        private suspend fun search(reset: List<Location>, order: List<UnitAt>): List<List<Location>> {
+            var beam = listOf(Candidate(reset, 0))
+            for (unit in order) {
+                currentCoroutineContext().ensureActive()
+                beam = beam.flatMap { previous ->
+                    destinations(previous.board, unit).map { destination ->
+                        val board = if (destination == unit.origin) previous.board
+                        else move(previous.board, unit, destination)
+                        val variation = if (difficulty == AiDifficulty.EASY) random.nextInt(0, 20) else 0
+                        Candidate(board, positionScore(board) + variation)
+                    }
+                }.sortedByDescending { it.score }
+                    .distinctBy { deploymentKey(it.board) }
+                    .take(beamSize)
+            }
+            return beam.map { it.board }
+        }
+
+        // Equivalent formations share a slot in the beam, regardless of which same-type ships moved.
+        private fun deploymentKey(board: List<Location>): List<List<Int>> =
+            board.map { location -> ShipType.entries.map(location::countEnemyShipsByType) }
+
+        private fun destinations(board: List<Location>, unit: UnitAt): List<Int> {
+            val origin = unit.origin
+            val options = if (unit.ship.type == ShipType.WARPER) board.indices.toList() else routes[origin]
+            return listOf(origin) + options.filter { destination ->
+                destination != origin && board[destination].enemyShipList.size < limit &&
+                    (unit.ship.type == ShipType.WARPER ||
+                        board[origin].owner != human || board[destination].owner != human)
             }
         }
 
-        val results = deferredResults.awaitAll()
-
-        results.forEach { (score, movedState) ->
-            mapOfScoredState[score] = movedState
-        }
-
-        return@coroutineScope mapOfScoredState
-    }
-
-
-}
-
-private fun GameState.evaluateGameState(player: Players, opponent: Players): Int {
-    var score = 0
-
-    //Move to enemy base
-    for (location in this.locationList) {
-        if(location.enemyShipList.isNotEmpty()){
-            val shipList = location.enemyShipList
-            for (ship in shipList) {
-                score += getProximityScore(this)
+        private fun move(board: List<Location>, unit: UnitAt, destination: Int): List<Location> {
+            val origin = board[unit.origin]
+            val targetLocation = board[destination]
+            return board.toMutableList().apply {
+                this[unit.origin] = origin.copy(enemyShipList = origin.enemyShipList - unit.ship)
+                this[destination] = targetLocation.copy(enemyShipList = targetLocation.enemyShipList +
+                    unit.ship.withMovement(currentPosition = targetLocation.id, hasMoved = true))
             }
         }
-    }
 
-    //Empty AI base remove score
-    if(this.locationList[this.gameMap.player2Base].enemyShipList.isEmpty() &&
-        this.locationList.any { location -> location.myShipList.any { ship -> ship.type == ShipType.WARPER } }){
-        score -= 20
-    }
+        private fun positionScore(board: List<Location>): Int = board.withIndex().sumOf { (index, location) ->
+            val fleet = location.enemyShipList
+            val rival = location.myShipList
+            val overflow = (fleet.size - limit).coerceAtLeast(0) * 150
+            val progress = fleet.size * (15 - 5 * stepsToTarget[index].coerceAtMost(5))
+            val control = if (fleet.isEmpty()) 0 else 5
+            val combat = if (fleet.isEmpty() || rival.isEmpty()) 0
+            else (strength(fleet, rival, location.owner == ai) - strength(rival, fleet, location.owner == human))
+                .coerceIn(-14, 14) * 4 - 8
+            val objective = when {
+                index == target && fleet.isNotEmpty() && rival.isEmpty() -> 5_000
+                index == target && fleet.isNotEmpty() -> combat * 2
+                index == home && rival.isNotEmpty() && fleet.isEmpty() -> -5_000
+                index == home && rival.isNotEmpty() -> combat * 2
+                index == home && difficulty != AiDifficulty.EASY -> minOf(fleet.size, 2) * 8
+                else -> 0
+            }
+            progress + control + combat + objective - overflow
+        }
 
-    //Score according to battles plus improvement of AI acceptableLoss
-    score += simulateBattle(player = player, opponent = opponent)
-
-    if (this.isWinningState()) score += 30
-    if (this.isLostState()) score -= 40
-
-    return score
-}
-
-private fun GameState.simulateBattle(
-    player: Players,
-    opponent: Players
-): Int {
-
-    this.locationList.forEach { location ->
-        if (location.myShipList.isNotEmpty() && location.enemyShipList.isNotEmpty()) {
-            val maxAcceptableLost = location.enemyShipList.size
-            var enemyAcceptableLost = location.enemyAcceptableLost.intValue
-
-            while (enemyAcceptableLost <= maxAcceptableLost) {
-                val (winningPlayer, _, _) = calculateBattle(
-                    location = location,
-                    player = player,
-                    opponent = opponent,
-                    isSimulation = true,
-                    writeDestroyedShips = { isFalse, a, b -> println("$isFalse + $a + $b")}
-                )
-
-                if (winningPlayer == Players.PLAYER2) {
-                    location.enemyAcceptableLost.intValue = enemyAcceptableLost
-                    return 15  // AI wins battle
+        private fun evaluate(board: List<Location>): Evaluation {
+            var combatScore = 0
+            val moves = board.toMutableList()
+            val aftermath = board.mapIndexed { index, location ->
+                val next = if (location.myShipList.isNotEmpty() && location.enemyShipList.isNotEmpty()) {
+                    val maxLoss = if (difficulty == AiDifficulty.EASY) 1 else location.enemyShipList.size
+                    val outcome = (1..maxLoss).map { acceptable ->
+                        val configured = location.copy(enemyAcceptableLost = acceptable)
+                        val battle = calculateBattle(configured, human, ai)
+                        val myLost = location.enemyShipList - battle.location.enemyShipList.toSet()
+                        val rivalLost = location.myShipList - battle.location.myShipList.toSet()
+                        val material = rivalLost.sumOf(::shipValue) - myLost.sumOf(::shipValue)
+                        val objective = when (battle.winner) {
+                            ai -> when (index) { target -> 600; home -> 110; else -> 16 }
+                            human -> when (index) { home -> -600; target -> -60; else -> -20 }
+                            else -> 0
+                        }
+                        Triple(configured, battle, material + objective)
+                    }.maxBy { it.third }
+                    moves[index] = outcome.first
+                    combatScore += outcome.third
+                    outcome.second.location.copy(
+                        owner = outcome.second.winner.takeUnless { it == Players.NONE } ?: location.owner
+                    )
+                } else location
+                when {
+                    next.enemyShipList.isNotEmpty() && next.myShipList.isEmpty() -> next.copy(owner = ai)
+                    next.myShipList.isNotEmpty() && next.enemyShipList.isEmpty() -> next.copy(owner = human)
+                    else -> next
                 }
-
-                enemyAcceptableLost++
             }
-            return -10  // AI lost battle
+            val humanBaseCaptured = aftermath[target].owner == ai
+            val aiBaseCaptured = aftermath[home].owner == human
+            val score = when {
+                humanBaseCaptured && aiBaseCaptured -> 0
+                humanBaseCaptured -> terminalScore + 300 + combatScore
+                aftermath.all { it.myShipList.isEmpty() } -> terminalScore + combatScore
+                aiBaseCaptured || aftermath.all { it.enemyShipList.isEmpty() } -> -terminalScore + combatScore
+                else -> positionScore(aftermath) + combatScore -
+                    if (difficulty == AiDifficulty.HARD) counterattackRisk(aftermath) else 0
+            }
+            return Evaluation(moves, score)
         }
-    }
 
-    // No Battle
-    return 0
-}
+        /** Estimate possible counterattacks from units that can reach each location next turn. */
+        private fun counterattackRisk(board: List<Location>): Int {
+            fun threateningFleet(destination: Int): List<Ship> = board.flatMapIndexed { origin, location ->
+                if (origin == destination || (destination in routes[origin] &&
+                        (location.owner != ai || board[destination].owner != ai))) {
+                    location.myShipList
+                } else location.myShipList.filter { it.type == ShipType.WARPER }
+            }.sortedByDescending(::shipValue).take(limit)
 
-
-private fun getProximityScore(gameState: GameState): Int {
-    var score = 0
-    gameState.locationList.forEach { location ->
-        if(location.enemyShipList.isNotEmpty()){
-            for (ship in location.enemyShipList){
-                score += when(location.id){
-                    7 -> 0
-                    6 -> 1
-                    5 -> 2
-                    4 -> 1
-                    3 -> 3
-                    2 -> 3
-                    1 -> 3
-                    0 -> 4
-                    else -> 0
+            val guard = board[home].enemyShipList
+            val threats = threateningFleet(home)
+            val homeRisk = when {
+                threats.isEmpty() -> 0
+                guard.isEmpty() -> 230
+                else -> {
+                    val defense = board[home].copy(
+                        myShipList = threats,
+                        myAcceptableLost = threats.size,
+                        enemyAcceptableLost = guard.size,
+                    )
+                    if (calculateBattle(defense, human, ai).winner == human) 145 else 0
                 }
             }
+            val flankRisk = board.indices.filter { it != home && board[it].enemyShipList.isNotEmpty() }
+                .maxOfOrNull { index ->
+                    val defenders = board[index].enemyShipList
+                    val attackers = threateningFleet(index)
+                    (strength(attackers, defenders, false) -
+                        strength(defenders, attackers, board[index].owner == ai)).coerceAtLeast(0) * 3
+                } ?: 0
+            return homeRisk + flankRisk
+        }
+
+        private fun distancesToTarget(): IntArray {
+            val distance = IntArray(initial.size) { Int.MAX_VALUE }
+            val queue = ArrayDeque<Int>()
+            distance[target] = 0
+            queue.add(target)
+            while (queue.isNotEmpty()) {
+                val current = queue.removeFirst()
+                for (origin in initial.indices) {
+                    if (current in routes[origin] && distance[origin] == Int.MAX_VALUE) {
+                        distance[origin] = distance[current] + 1
+                        queue.add(origin)
+                    }
+                }
+            }
+            return distance
+        }
+
+        private fun strength(fleet: List<Ship>, rival: List<Ship>, defending: Boolean): Int {
+            val destroyers = fleet.count { it.type == ShipType.DESTROYER }
+            val ghosts = rival.count { it.type == ShipType.GHOST }
+            return fleet.sumOf { it.firepower + it.hp / 5 } - minOf(destroyers, ghosts) * 2 +
+                if (defending) 2 else 0
+        }
+
+        private fun shipValue(ship: Ship): Int = when (ship.type) {
+            ShipType.WARPER -> 35
+            ShipType.CRUISER -> 24
+            ShipType.GHOST -> 22
+            ShipType.DESTROYER -> 20
+        }
+
+        private companion object {
+            const val terminalScore = 10_000
         }
     }
-    return score
-}
-
-private fun GameState.generateTurnMove(){
-    val ships: MutableList<Ship> = mutableListOf()
-    this.locationList.forEach {
-            location -> location.enemyShipList.forEach {
-            ship -> ships.add(ship)} }
-    do {
-        val randomShip = ships.random()
-        val possibleMoves = this.getPossibleLocations(ship = randomShip)
-        val move = Move(randomShip, possibleMoves.random())
-        this.applyMove(move)
-        ships.remove(randomShip)
-    } while (ships.isNotEmpty())
-}
-
-private fun GameState.getPossibleLocations(ship: Ship): List<Int> {
-    val currentLocation = ship.currentPosition?.let { this.locationList[it] }
-    val battleLimit = battleModel.battleMap.shipLimitOnPosition
-
-    return when {
-        ship.type == ShipType.WARPER && this.locationList[this.gameMap.player1Base].myShipList.isEmpty()
-        -> listOf(this.gameMap.player1Base)
-        currentLocation != null
-        -> {val connections = currentLocation.getConnectionsList().filter { targetId ->
-            val targetLocation = this.locationList[targetId]
-            targetLocation.enemyShipList.size < battleLimit &&
-                    !(targetLocation.owner.value == Players.PLAYER1 && currentLocation.owner.value == Players.PLAYER1)
-        }
-            val currentIsValid = currentLocation.enemyShipList.size < battleLimit
-            connections + if (currentIsValid) listOf(currentLocation.id) else emptyList()
-        }
-        else -> emptyList()
-    }
-}
-
-private fun GameState.applyMove(move: Move){
-    val currentLocation = this.locationList.first { location ->
-        location.enemyShipList.contains(move.ship)
-    }
-    val targetLocation = this.locationList[move.targetLocation]
-    currentLocation.enemyShipList.remove(move.ship)
-    targetLocation.enemyShipList.add(move.ship)
-    move.ship.startingPosition = currentLocation.id
-    move.ship.currentPosition = targetLocation.id
-}
-
-private fun GameState.isWinningState(): Boolean{
-    val player1Base = this.gameMap.player1Base
-    return this.locationList[player1Base].owner.value == Players.PLAYER2
-}
-
-private fun GameState.isLostState(): Boolean{
-    val player2Base = this.gameMap.player2Base
-    return this.locationList[player2Base].owner.value == Players.PLAYER1
-}
-
-@Suppress("Unused")
-private fun GameState.isTerminal(): Boolean {
-    return checkBaseCaptured(Players.PLAYER1) || checkBaseCaptured(Players.PLAYER2)
-}
-
-private fun GameState.checkBaseCaptured(player: Players): Boolean {
-    val player1Base = this.gameMap.player1Base
-    val player2Base = this.gameMap.player2Base
-    return when (player) {
-        Players.PLAYER1 -> this.locationList[player2Base].owner.value == Players.PLAYER1
-        Players.PLAYER2 -> this.locationList[player1Base].owner.value == Players.PLAYER2
-        else -> false
-    }
-}
-
-private fun GameState.deepCopy(): GameState {
-    val copiedLocationList = this.locationList.map { it.deepCopy() }
-
-    return GameState(
-        locationList = copiedLocationList,
-        battleModel = this.battleModel,
-        gameMap = this.gameMap
-    )
 }

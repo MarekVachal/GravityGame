@@ -12,6 +12,7 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
@@ -22,8 +23,6 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
-import androidx.room.Room
-import com.marks2games.gravitygame.battle_game.data.room_database.AppDatabase
 import com.marks2games.gravitygame.ui.screens.settingScreen.SettingViewModel
 import com.marks2games.gravitygame.ui.theme.GravityGameTheme
 import com.google.firebase.auth.FirebaseAuth
@@ -36,9 +35,8 @@ import com.marks2games.gravitygame.core.domain.repository.SharedPreferencesRepos
 import com.marks2games.gravitygame.core.domain.navigation.Matchmaking
 import com.marks2games.gravitygame.core.data.navigation.Routes
 import dagger.hilt.android.AndroidEntryPoint
-import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
@@ -67,21 +65,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private val roomDatabase: AppDatabase by lazy {
-        Room.databaseBuilder(
-            applicationContext,
-            AppDatabase::class.java,
-            "battle_results.db"
-        ).build()
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
         closeAndroidBars(window = window)
-        requestNotificationPermission()
-
         notification.createNotificationChannel(this)
         googleAuthHelper.setActivity(this)
 
@@ -97,8 +85,6 @@ class MainActivity : ComponentActivity() {
                     navController = rememberNavController()
                     Routes(
                         activity = this,
-                        database = roomDatabase,
-                        owner = this,
                         window = window,
                         navController = navController,
                         sharedPreferences = sharedPreferences,
@@ -107,9 +93,13 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            pendingIntentToHandle?.let {
-                handleIntent(it)
-                pendingIntentToHandle = null
+            LaunchedEffect(Unit) {
+                navController.currentBackStackEntryFlow.first()
+                pendingIntentToHandle?.let {
+                    pendingIntentToHandle = null
+                    handleIntent(it)
+                }
+                requestNotificationPermission()
             }
         }
     }
@@ -158,7 +148,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
 
-        if (::navController.isInitialized) {
+        if (::navController.isInitialized && navController.currentDestination != null) {
             handleIntent(intent)
         } else {
             pendingIntentToHandle = intent
@@ -230,30 +220,24 @@ private fun closeAndroidBars(window: Window){
      */
 }
 
-fun loadSettings(
+suspend fun loadSettings(
     context: Context,
     settingsModel: SettingViewModel,
     window: Window,
     sharedPreferences: SharedPreferencesRepository
 ) {
-    //You have to refactor this to use UseCase
-    Log.d("Settings", "loadSettings")
-    CoroutineScope(Dispatchers.IO).launch {
-        val showTutorial = sharedPreferences.getShowTutorial()
-        val language = sharedPreferences.getLanguage()
-        val keepScreenOn = sharedPreferences.getKeepScreenOn()
-
-        withContext(Dispatchers.Main){
-            settingsModel.changeShowTutorial(toShow = showTutorial)
-            settingsModel.setLanguage(context = context, language = language)
-            settingsModel.setChosenLanguage(language = language)
-            settingsModel.changeKeepScreenOn(enabled = keepScreenOn)
-            setScreenOn(enabled = keepScreenOn, window = window)
-        }
+    val (showTutorial, language, keepScreenOn) = withContext(Dispatchers.IO) {
+        Triple(
+            sharedPreferences.getShowTutorial(),
+            sharedPreferences.getLanguage(),
+            sharedPreferences.getKeepScreenOn(),
+        )
     }
-    Log.d("Settings", "loadSettings end")
-
-
+    settingsModel.changeShowTutorial(toShow = showTutorial)
+    settingsModel.setLanguage(context = context, language = language)
+    settingsModel.setChosenLanguage(language = language)
+    settingsModel.changeKeepScreenOn(enabled = keepScreenOn)
+    setScreenOn(enabled = keepScreenOn, window = window)
 }
 
 private fun setScreenOn(enabled: Boolean, window: Window){
