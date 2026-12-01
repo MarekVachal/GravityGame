@@ -10,17 +10,23 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
@@ -123,22 +129,44 @@ private fun TradingAmountField(
 ) {
     val focusManager = LocalFocusManager.current
     val label = stringResource(resource.nameResIdNominative)
+    val fieldState = remember { TextFieldState(amount.toString()) }
+    val applyAmount by rememberUpdatedState(onAmountChange)
     var focused by remember { mutableStateOf(false) }
-    var draft by remember { mutableStateOf("") }
+    var appliedText by remember { mutableStateOf(amount.toString()) }
+
+    fun syncText(text: String) {
+        appliedText = text
+        if (fieldState.text.toString() != text) {
+            fieldState.setTextAndPlaceCursorAtEnd(text)
+        }
+    }
+
+    fun applyPendingAmount() {
+        val input = fieldState.text.toString()
+        if (input == appliedText) return
+
+        val requested = input.toIntOrNull()
+        val applied = applyAmount(requested ?: if (input.isEmpty()) 0 else Int.MAX_VALUE)
+        syncText(if (input.isEmpty() || requested == applied) input else applied.toString())
+    }
+
+    LaunchedEffect(fieldState) {
+        snapshotFlow { fieldState.text.toString() }.collect { applyPendingAmount() }
+    }
+    LaunchedEffect(amount, focused) {
+        if (!focused) syncText(amount.toString())
+    }
+
     BasicTextField(
-        value = if (focused) draft else amount.toString(),
-        onValueChange = { input ->
-            if (input.all { it in '0'..'9' }) {
-                val requested = input.toIntOrNull()
-                val applied = onAmountChange(requested ?: if (input.isEmpty()) 0 else Int.MAX_VALUE)
-                draft = if (input.isEmpty() || requested == applied) input else applied.toString()
-            }
+        state = fieldState,
+        inputTransformation = InputTransformation {
+            if (asCharSequence().any { it !in '0'..'9' }) revertAllChanges()
         },
         modifier = Modifier
             .width(56.dp)
             .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(4.dp))
             .onFocusChanged {
-                if (it.isFocused && !focused) draft = amount.toString()
+                if (focused && !it.isFocused) applyPendingAmount()
                 focused = it.isFocused
             }
             .semantics { contentDescription = label },
@@ -147,10 +175,10 @@ private fun TradingAmountField(
             textAlign = TextAlign.Center,
         ),
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-        singleLine = true,
+        lineLimits = TextFieldLineLimits.SingleLine,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
-        decorationBox = { innerTextField ->
+        onKeyboardAction = { focusManager.clearFocus() },
+        decorator = { innerTextField ->
             Box(Modifier.padding(horizontal = 4.dp, vertical = 2.dp)) { innerTextField() }
         },
     )

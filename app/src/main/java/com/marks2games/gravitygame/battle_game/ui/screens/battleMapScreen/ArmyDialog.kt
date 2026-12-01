@@ -1,6 +1,5 @@
 package com.marks2games.gravitygame.battle_game.ui.screens.battleMapScreen
 
-import com.marks2games.gravitygame.ui.theme.DialogCloseButton
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
