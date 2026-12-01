@@ -1,7 +1,7 @@
 package com.marks2games.gravitygame.building_game.ui.viewmodel
 
 import android.content.Context
-import android.widget.Toast
+import com.marks2games.gravitygame.ui.theme.showConsoleToast
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.marks2games.gravitygame.R
@@ -325,11 +325,7 @@ class EmpireViewModel @Inject constructor(
             )
         }
         val updatedEmpire = _empire.value
-        Toast.makeText(
-            context,
-            context.getString(R.string.actionAdded),
-            Toast.LENGTH_SHORT
-        ).show()
+        showConsoleToast(context, R.string.actionAdded)
         testEmpireAfterActionChange(updatedEmpire)
     }
 }

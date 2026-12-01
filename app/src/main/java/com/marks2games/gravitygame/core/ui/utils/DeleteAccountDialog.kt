@@ -30,15 +30,7 @@ fun DeleteAccountDialog(
                     )
                 }
             },
-            dismissButton = {
-                Button(
-                    onClick = { accountModel.updateShowDeleteAccountDialog(false) }
-                ) {
-                    Text(
-                        text = stringResource(R.string.cancel)
-                    )
-                }
-            },
+
             title = {
                 Text(
                     text = stringResource(R.string.deleteAccount)

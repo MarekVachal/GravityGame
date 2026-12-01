@@ -7,8 +7,8 @@ import kotlin.math.max
 
 class CalculatePaymentForTransport @Inject constructor() {
     operator fun invoke(transport: Transport): Float {
-        val amountExport = transport.exportFromPlanet1.values.sum()
-        val amountImport = transport.exportFromPlanet2.values.sum()
+        val amountExport = transport.exportFromPlanet1.values.sumOf { it.toLong() }
+        val amountImport = transport.exportFromPlanet2.values.sumOf { it.toLong() }
         val amount = max(amountExport, amountImport).toFloat()
         return if (amount > 0f) ceil(amount / 10f) else 0f
     }

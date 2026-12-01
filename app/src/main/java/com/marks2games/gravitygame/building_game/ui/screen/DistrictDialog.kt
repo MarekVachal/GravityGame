@@ -1,6 +1,7 @@
 package com.marks2games.gravitygame.building_game.ui.screen
 
 import androidx.compose.ui.graphics.Color
+import com.marks2games.gravitygame.ui.theme.DialogCloseButton
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -28,7 +30,6 @@ import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Text
@@ -77,7 +78,6 @@ fun DistrictDialog(
     modifier: Modifier = Modifier,
     toShow: Boolean,
     planet: Planet?,
-    planets: List<Planet>,
     district: District?,
     planetModel: PlanetViewModel,
     planetUiState: PlanetUiState,
@@ -89,15 +89,13 @@ fun DistrictDialog(
     ResourceInfoDialog(
         resource = planetUiState.resourceType,
         toShow = planetUiState.showResourceInfoDialog,
-        onDismiss = onDismissResource,
-        onConfirm = onDismissResource
+        onDismiss = onDismissResource
     )
 
     DistrictInfoDialog(
         district = planetUiState.districtTypeForInfoDialog,
         toShow = planetUiState.showDistrictInfoDialog,
-        onDismiss = onDismissDistrictInfo,
-        onConfirm = onDismissDistrictInfo
+        onDismiss = onDismissDistrictInfo
     )
 
     if (toShow && planet != null) {
@@ -107,14 +105,13 @@ fun DistrictDialog(
         ) {
             Card(
                 modifier = modifier
-                    .padding(16.dp)
-                    .wrapContentWidth()
-                    .verticalScroll(rememberScrollState()),
+                    .padding(start = 16.dp, end = 16.dp, bottom = 16.dp, top = 8.dp)
+                    .fillMaxWidth(0.5f),
                 shape = MaterialTheme.shapes.large
             ) {
                 Column(
                     modifier = modifier
-                        .padding(16.dp)
+                        .padding(16.dp).verticalScroll(rememberScrollState())
                         .wrapContentWidth(),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -122,16 +119,25 @@ fun DistrictDialog(
                         modifier = Modifier.clickable {
                             planetModel.changeDistrictForDistrictDialog(district)
                             planetModel.showDistrictInfoDialog(true)
-                        },
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        }
+                            .fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        district?.let { DistrictIcon(it.type, Modifier.size(36.dp)) }
-                        Text(stringResource(district?.type?.nameIdNominative ?: R.string.unknown_district))
+                        Box{
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically
+                            ){
+                                district?.let { DistrictIcon(it.type, Modifier.size(36.dp).padding(end = 4.dp)) }
+                                Text(stringResource(district?.type?.nameIdNominative ?: R.string.unknown_district))
+                            }
+
+                        }
+                        DialogCloseButton(onClick = { planetModel.updateDistrictDialogShown(false, null) })
                     }
                     HorizontalDivider(
-                        modifier = Modifier
-                            .width(IntrinsicSize.Max)
+                        modifier = Modifier.fillMaxWidth(),
+                        color = MaterialTheme.colorScheme.outline
                     )
                     val actions = planetUiState.actions
                     when (district) {
@@ -154,16 +160,16 @@ fun DistrictDialog(
                         is ExpeditionPlatform -> {
                             val shipAction = actions.filterIsInstance<Action.SetProduction.ShipTypeBuild>().lastOrNull()
                             val buildingShip = shipAction?.setting ?: planet.buildingShip
-                            ProductionSetRow(
-                                original = planet.armyConstructionSetting,
-                                pending = actions.filterIsInstance<Action.SetProduction.ArmyProduction>().lastOrNull(),
-                                onValueChange = planetModel::addArmyProductionAction,
-                                producedResource = Resource.ARMY,
-                                planetModel = planetModel,
-                                maxValue = 10,
-                                constructionCost = buildingShip?.let { BASE_SHIP_PRICE },
-                            )
                             Row(verticalAlignment = Alignment.CenterVertically) {
+                                ProductionSetRow(
+                                    original = planet.armyConstructionSetting,
+                                    pending = actions.filterIsInstance<Action.SetProduction.ArmyProduction>().lastOrNull(),
+                                    onValueChange = planetModel::addArmyProductionAction,
+                                    producedResource = Resource.ARMY,
+                                    planetModel = planetModel,
+                                    maxValue = 10,
+                                    constructionCost = buildingShip?.let { BASE_SHIP_PRICE },
+                                )
                                 DropdownSelector(
                                     enumClass = ShipType::class,
                                     onItemSelected = planetModel::addShipTypeBuildAction,
@@ -173,6 +179,10 @@ fun DistrictDialog(
                                 )
                                 PlannedDistrictAction(shipAction, planetModel)
                             }
+                            HorizontalDivider(
+                                modifier = modifier.fillMaxWidth(),
+                                color = MaterialTheme.colorScheme.outline
+                            )
                             ProductionSetRow(
                                 original = planet.expeditionsSetting,
                                 pending = actions.filterIsInstance<Action.SetProduction.ExpeditionProduction>().lastOrNull(),
@@ -181,12 +191,6 @@ fun DistrictDialog(
                                 planetModel = planetModel,
                                 maxValue = 10,
                             )
-                            Button(
-                                onClick = { planetModel.updateTransportDialogShown(true) },
-                                enabled = planets.size > 1 && planetModel.isTechnologyResearched(
-                                    TechnologyEnum.TRANSPORT_TECHNOLOGY,
-                                ),
-                            ) { Text(stringResource(R.string.transport)) }
                         }
 
                         is District.Empty -> {
@@ -259,6 +263,10 @@ fun DistrictDialog(
                         else -> println("Do nothing")
                     }
                     if(district !is District.Capitol && district !is District.Empty && district !is District.Unnocupated){
+                        HorizontalDivider(
+                            modifier = modifier.fillMaxWidth(),
+                            color = MaterialTheme.colorScheme.outline
+                        )
                         Button(
                             onClick = {
                                 planetModel.destroyDistrictAction(
@@ -299,22 +307,27 @@ internal fun ProductionSetRow(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(stringResource(R.string.districtProduce))
-            Image(
-                painter = painterResource(producedResource.icon),
-                contentDescription = stringResource(producedResource.nameResIdNominative),
-                modifier = Modifier.size(24.dp),
-            )
-            Text(":")
             NumberInputField(
                 value = draft,
                 onValueChange = { input ->
                     draft = input
                     input.toIntOrNull()?.takeIf { it != value }?.let(onValueChange)
                 },
-                label = {},
+                label = {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(stringResource(R.string.districtProduce))
+                        Image(
+                            painter = painterResource(producedResource.icon),
+                            contentDescription = stringResource(producedResource.nameResIdNominative),
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                },
                 maxValue = maxValue,
-                modifier = Modifier.width(88.dp),
+                modifier = Modifier.width(152.dp),
             )
             PlannedDistrictAction(pending, planetModel)
         }
@@ -353,11 +366,6 @@ internal fun PlannedDistrictAction(action: Action?, planetModel: PlanetViewModel
                 Column {
                     Text(actionDescriptionText(planetModel.getActionDescription(action)))
                     Text(stringResource(R.string.districtPlannedValue, value))
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showDetails = false }) {
-                    Text(stringResource(R.string.planetDistrictListClose))
                 }
             },
         )

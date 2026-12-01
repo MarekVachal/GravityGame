@@ -17,7 +17,8 @@ class IsAddButtonEnabledUseCase @Inject constructor(
         planet: Planet?,
         resource: Resource,
         isPlanet1: Boolean,
-        transport: Transport
+        transport: Transport,
+        requestedAmount: Int? = null,
     ): Boolean {
         if (planet == null) {
             Log.d(TAG, "Planet is null – button disabled")
@@ -25,7 +26,7 @@ class IsAddButtonEnabledUseCase @Inject constructor(
         }
 
         val originalMap = if (isPlanet1) transport.exportFromPlanet1 else transport.exportFromPlanet2
-        val currentAmount = originalMap[resource] ?: 0
+        val currentAmount = requestedAmount?.minus(1) ?: (originalMap[resource] ?: 0)
 
         val newCost = calculateNewCost(
             originalMap = originalMap,

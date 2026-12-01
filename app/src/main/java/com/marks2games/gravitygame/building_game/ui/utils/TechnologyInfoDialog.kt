@@ -1,19 +1,15 @@
 package com.marks2games.gravitygame.building_game.ui.utils
 
-import androidx.compose.foundation.layout.Arrangement
+import com.marks2games.gravitygame.ui.theme.DialogCloseButton
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import com.marks2games.gravitygame.ui.theme.ConsolePanel as Card
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,19 +42,7 @@ fun TechnologyInfoDialog(
                     modifier = Modifier.padding(16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ){
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End
-                    ) {
-                        IconButton(
-                            onClick = { closeDialog() }
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Close,
-                                contentDescription = "Close"
-                            )
-                        }
-                    }
+                    DialogCloseButton(onClick = closeDialog, modifier = Modifier.align(Alignment.End))
                     Text(
                         text = stringResource(id = technology?.nameId ?: R.string.unknownTechnology),
                         style = MaterialTheme.typography.titleLarge

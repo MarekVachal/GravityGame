@@ -5,8 +5,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import com.marks2games.gravitygame.ui.theme.ConsoleAlertDialog as AlertDialog
-import com.marks2games.gravitygame.ui.theme.ConsoleButton as Button
-import androidx.compose.material3.Icon
+
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -23,21 +22,12 @@ fun ShipInfoDialog(
     shipType: ShipType,
     toShow: Boolean,
     modifier: Modifier = Modifier,
-    onDismissRequest: () -> Unit,
-    confirmButton: () -> Unit
+    onDismissRequest: () -> Unit
 ) {
     if (toShow) {
         AlertDialog(
             modifier = modifier,
             onDismissRequest = onDismissRequest,
-            confirmButton = {
-                Button(onClick = confirmButton) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.check),
-                        contentDescription = "Check icon"
-                    )
-                }
-            },
             icon = {
                 Image(
                     painter = painterResource(

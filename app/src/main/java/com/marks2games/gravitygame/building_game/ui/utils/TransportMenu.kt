@@ -2,19 +2,23 @@ package com.marks2games.gravitygame.building_game.ui.utils
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Share
+import com.marks2games.gravitygame.ui.theme.ConsoleButton
 import com.marks2games.gravitygame.ui.theme.ConsoleMenuPanel
 import com.marks2games.gravitygame.ui.theme.ConsolePanel as Card
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -65,7 +69,9 @@ fun TransportListPopup(
     onTransportClick: (Transport) -> Unit,
     deleteAllTransports: () -> Unit,
     deleteTransport: (Transport) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onAddTransport: (() -> Unit)? = null,
+    canAddTransport: Boolean = false
 ) {
     Popup(
         onDismissRequest = onDismiss,
@@ -79,7 +85,9 @@ fun TransportListPopup(
             empire = empire,
             onTransportClick = onTransportClick,
             deleteAllTransports = deleteAllTransports,
-            deleteTransport = deleteTransport
+            deleteTransport = deleteTransport,
+            onAddTransport = onAddTransport,
+            canAddTransport = canAddTransport
         )
     }
 }
@@ -91,8 +99,10 @@ fun TransportsList(
     empire: Empire,
     onTransportClick: (Transport) -> Unit,
     deleteAllTransports: () -> Unit,
-    deleteTransport: (Transport) -> Unit
-){
+    deleteTransport: (Transport) -> Unit,
+    onAddTransport: (() -> Unit)? = null,
+    canAddTransport: Boolean = false
+) {
     ConsoleMenuPanel(
         modifier = modifier
             .padding(8.dp)
@@ -103,13 +113,21 @@ fun TransportsList(
                 .padding(horizontal = 16.dp, vertical = 8.dp)
         ){
             Row(
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.Top
-            ){
-                Text(
-                    text = stringResource(R.string.deleteAllTransports),
-                    modifier = modifier.clickable { deleteAllTransports() }
-                )
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (onAddTransport != null) {
+                    ConsoleButton(onClick = onAddTransport, enabled = canAddTransport) {
+                        Text(stringResource(R.string.transport))
+                    }
+                }
+                Spacer(Modifier.weight(1f))
+                IconButton(onClick = deleteAllTransports) {
+                    Icon(
+                        imageVector = Icons.Default.Delete,
+                        contentDescription = stringResource(R.string.deleteAllTransports)
+                    )
+                }
             }
             HorizontalDivider(
                 modifier = modifier.padding(bottom = 4.dp)

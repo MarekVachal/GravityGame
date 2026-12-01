@@ -61,9 +61,7 @@ internal fun BuilderTutorialDialog(
             )
         },
         confirmButton = {
-            ConsoleButton(onClick = onClose) { Text(stringResource(android.R.string.ok)) }
-        },
-        dismissButton = {
+
             ConsoleButton(onClick = onDisable) { Text(stringResource(R.string.closeTutorial)) }
         },
     )

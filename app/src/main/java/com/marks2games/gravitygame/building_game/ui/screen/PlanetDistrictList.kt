@@ -1,6 +1,7 @@
 package com.marks2games.gravitygame.building_game.ui.screen
 
 import androidx.compose.foundation.clickable
+import com.marks2games.gravitygame.ui.theme.DialogCloseButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,7 +20,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import com.marks2games.gravitygame.ui.theme.ConsoleOutlinedButton as OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -130,7 +130,7 @@ private fun DistrictInstancesDialog(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(stringResource(type.nameIdNominative), style = MaterialTheme.typography.titleLarge)
-                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.planetDistrictListClose)) }
+                    DialogCloseButton(onClick = onDismiss)
                 }
                 if (type == DistrictEnum.URBAN_CENTER) {
                     Text(

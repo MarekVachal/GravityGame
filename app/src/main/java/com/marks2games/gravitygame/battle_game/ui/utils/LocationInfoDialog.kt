@@ -1,6 +1,7 @@
 package com.marks2games.gravitygame.battle_game.ui.utils
 
 import androidx.compose.foundation.border
+import com.marks2games.gravitygame.ui.theme.DialogCloseButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,10 +14,8 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import com.marks2games.gravitygame.ui.theme.ConsoleButton as Button
 import com.marks2games.gravitygame.ui.theme.ConsolePanel as Card
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -26,7 +25,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -58,8 +56,7 @@ fun LocationInfoDialog(
     ShipInfoDialog(
         shipType = movementUiState.shipTypeToShow,
         toShow = movementUiState.showShipInfoDialog,
-        onDismissRequest = closeShipInfoDialog,
-        confirmButton = closeShipInfoDialog
+        onDismissRequest = closeShipInfoDialog
     )
 
     if (toShow) {
@@ -74,14 +71,13 @@ fun LocationInfoDialog(
 
             Card(
                 modifier = modifier
-                    .verticalScroll(rememberScrollState())
                     .wrapContentSize(),
                 shape = RoundedCornerShape(padding)
             ) {
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = modifier
-                        .padding(padding)
+                        .padding(padding).verticalScroll(rememberScrollState())
                 ) {
                     Column(
                         modifier = modifier
@@ -212,14 +208,6 @@ fun LocationInfoDialog(
                                 Text(
                                     text = movementUiState.acceptableLost.toInt().toString(),
                                     modifier = modifier.padding(start = padding)
-                                )
-                            }
-                            Button(
-                                onClick = onDismissRequest
-                            ) {
-                                Icon(
-                                    painter = painterResource(id = R.drawable.check),
-                                    contentDescription = "Check icon"
                                 )
                             }
                         }

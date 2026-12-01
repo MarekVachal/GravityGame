@@ -56,6 +56,7 @@ import com.marks2games.gravitygame.building_game.data.model.MediumPlanet
 import com.marks2games.gravitygame.building_game.data.model.Planet
 import com.marks2games.gravitygame.building_game.data.model.PlanetUiState
 import com.marks2games.gravitygame.building_game.data.model.Resource
+import com.marks2games.gravitygame.building_game.data.model.TechnologyEnum
 import com.marks2games.gravitygame.building_game.data.model.UrbanCenterMode
 import com.marks2games.gravitygame.building_game.data.model.productionMode
 import com.marks2games.gravitygame.building_game.ui.utils.ActionListPopup
@@ -98,8 +99,7 @@ fun PlanetScreen(
             district = uiState.districtForDialog,
             planetModel = planetModel,
             planetUiState = uiState,
-            toShow = uiState.isDistrictDialogShown,
-            planets = uiState.empire?.planets ?: emptyList()
+            toShow = uiState.isDistrictDialogShown
         )
 
         TransportDialog(
@@ -122,8 +122,7 @@ fun PlanetScreen(
     ResourceInfoDialog(
         resource = uiState.resourceType,
         toShow = uiState.showResourceInfoDialog,
-        onDismiss = onDismiss,
-        onConfirm = onDismiss
+        onDismiss = onDismiss
     )
 
     val backgroundId = when (planet?.type?.name) {
@@ -267,6 +266,12 @@ fun PlanetScreen(
                             .width(screenWidth * 0.5f),
                         empire = empire,
                         transports = planetModel.getAllTransports(),
+                    onAddTransport = {
+                        planetModel.dismissTransportMenu()
+                        planetModel.updateTransportDialogShown(true)
+                    },
+                    canAddTransport = planet != null && empire.planets.size > 1 &&
+                        planetModel.isTechnologyResearched(TechnologyEnum.TRANSPORT_TECHNOLOGY),
                         onTransportClick = {
                             planetModel.onTransportMenuClick()
                             transportModel.updateTransportDialogOnTransportClick(it)
@@ -344,11 +349,6 @@ private fun PlanetNamePanel(
                     },
                 ) {
                     Text(stringResource(android.R.string.ok))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showRename = false }) {
-                    Text(stringResource(R.string.cancel))
                 }
             },
         )

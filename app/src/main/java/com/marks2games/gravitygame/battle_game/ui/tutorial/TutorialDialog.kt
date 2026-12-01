@@ -6,13 +6,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import com.marks2games.gravitygame.ui.theme.ConsoleAlertDialog as AlertDialog
 import com.marks2games.gravitygame.ui.theme.ConsoleButton as Button
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import com.marks2games.gravitygame.R
@@ -38,7 +36,7 @@ fun TutorialDialog(
                     timerModel = timerModel
                 )
             },
-            dismissButton = {
+            confirmButton = {
                 Button(
                     onClick = {
                         settingsModel.changeShowTutorial(toShow = false)
@@ -50,18 +48,6 @@ fun TutorialDialog(
                     }
                 ){
                     Text(text = stringResource(id = R.string.closeTutorial))
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        tutorialModel.showTutorialDialog(
-                            toShow = false,
-                            timerModel = timerModel
-                        )
-                    }
-                ){
-                    Icon(painter = painterResource(id = R.drawable.check), contentDescription = "Check icon")
                 }
             },
             title = {

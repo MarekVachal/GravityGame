@@ -24,7 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -104,6 +104,7 @@ fun BattleMapScreen(
     if (awaitingSave) {
         AlertDialog(
             onDismissRequest = {},
+            closeEnabled = false,
             text = { Text(stringResource(if (turnState.saveFailed) R.string.battleResultSaveFailed else R.string.battleResultSaving)) },
             confirmButton = {
                 if (turnState.saveFailed) {
@@ -115,9 +116,8 @@ fun BattleMapScreen(
 
     EndOfGameDialog(
         toShow = gameFinished && movementUiState.showEndOfGameDialog && !awaitingSave,
-        onDismissRequest = endOfGame,
+        onDismissRequest = { battleModel.showEndOfGameDialog(false) },
         confirmButton = endOfGame,
-        dismissButton = { battleModel.showEndOfGameDialog(false) },
         battleModel = battleModel,
         context = context
     )

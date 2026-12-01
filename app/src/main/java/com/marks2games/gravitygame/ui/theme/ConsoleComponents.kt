@@ -14,7 +14,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
@@ -25,11 +26,15 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.annotation.StringRes
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ProvideTextStyle
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,6 +49,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.PopupProperties
 import com.marks2games.gravitygame.R
 
@@ -229,33 +235,87 @@ internal fun ConsoleLoadingPanel(@StringRes label: Int) {
 }
 
 @Composable
+internal fun DialogCloseButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    IconButton(onClick = onClick, modifier = modifier, enabled = enabled) {
+        Icon(
+            imageVector = Icons.Default.Close,
+            contentDescription = stringResource(R.string.planetDistrictListClose),
+            modifier = Modifier.size(18.dp),
+        )
+    }
+}
+
+@Composable
 fun ConsoleAlertDialog(
     onDismissRequest: () -> Unit,
-    confirmButton: @Composable () -> Unit,
+    confirmButton: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
-    dismissButton: (@Composable () -> Unit)? = null,
     icon: (@Composable () -> Unit)? = null,
     title: (@Composable () -> Unit)? = null,
-    text: (@Composable () -> Unit)? = null
+    text: (@Composable () -> Unit)? = null,
+    closeEnabled: Boolean = true,
 ) {
     val colors = MaterialTheme.colorScheme
     val shape = MaterialTheme.shapes.large
-    val titleStyle = MaterialTheme.typography.headlineSmall
-    AlertDialog(
-        onDismissRequest = onDismissRequest,
-        confirmButton = confirmButton,
-        modifier = modifier.consoleFrame(shape, colors.primary, 0.75f),
-        dismissButton = dismissButton,
-        icon = icon,
-        title = title?.let { heading -> { ProvideTextStyle(titleStyle, heading) } },
-        text = text,
-        shape = shape,
-        containerColor = colors.surfaceContainerHigh,
-        iconContentColor = colors.primary,
-        titleContentColor = colors.onSurface,
-        textContentColor = colors.onSurfaceVariant,
-        tonalElevation = 0.dp
-    )
+    Dialog(
+        onDismissRequest = { if (closeEnabled) onDismissRequest() },
+    ) {
+        Surface(
+            modifier = modifier.fillMaxWidth().consoleFrame(shape, colors.primary, 0.75f),
+            shape = shape,
+            color = colors.surfaceContainerHigh,
+            contentColor = colors.onSurface,
+        ) {
+            Column {
+                Row (
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier
+                        .padding(start = 24.dp, end = 24.dp, bottom = 16.dp)
+                        .fillMaxWidth(),
+                ){
+                    Box{
+                        Row(verticalAlignment = Alignment.CenterVertically){
+                            if (icon != null) {
+                                Box(modifier = modifier.padding(end = 4.dp)) {
+                                    CompositionLocalProvider(LocalContentColor provides colors.primary) {
+                                        icon()
+                                    }
+                                }
+                            }
+                            if (title != null) {
+                                ProvideTextStyle(MaterialTheme.typography.headlineSmall, title)
+                            }
+                        }
+                    }
+                    DialogCloseButton(
+                        onClick = onDismissRequest,
+                        enabled = closeEnabled,
+                    )
+                }
+
+                Column(
+                    modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    if (text != null) {
+                        Box(Modifier.weight(1f, fill = false)) {
+                            CompositionLocalProvider(LocalContentColor provides colors.onSurfaceVariant) {
+                                ProvideTextStyle(MaterialTheme.typography.bodyMedium, text)
+                            }
+                        }
+                    }
+                    if (confirmButton != null) {
+                        Box(Modifier.align(Alignment.End)) { confirmButton() }
+                    }
+                }
+            }
+        }
+    }
 }
 
 private fun Modifier.consoleFrame(shape: Shape, accent: Color, strength: Float): Modifier =

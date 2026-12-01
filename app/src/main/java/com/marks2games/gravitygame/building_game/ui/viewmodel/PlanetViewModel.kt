@@ -2,7 +2,7 @@ package com.marks2games.gravitygame.building_game.ui.viewmodel
 
 import android.content.Context
 import android.util.Log
-import android.widget.Toast
+import com.marks2games.gravitygame.ui.theme.showConsoleToast
 import androidx.compose.ui.graphics.Color
 import com.marks2games.gravitygame.R
 import com.marks2games.gravitygame.building_game.data.model.Action
@@ -419,11 +419,7 @@ class PlanetViewModel @Inject constructor(
     }
 
     private fun callToast(context: Context){
-        Toast.makeText(
-            context,
-            context.getString(R.string.actionAdded),
-            Toast.LENGTH_SHORT
-        ).show()
+        showConsoleToast(context, R.string.actionAdded)
     }
 
     private fun updateStatesAfterActionAdded(newActions: List<Action>, context: Context) {
