@@ -1,12 +1,13 @@
 package com.marks2games.gravitygame.core.ui.utils
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.Alignment
+import com.marks2games.gravitygame.ui.theme.DialogCloseButton
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.BasicAlertDialog
 import com.marks2games.gravitygame.ui.theme.ConsolePanel as Card
@@ -38,6 +39,7 @@ fun DeleteEmpireDialog(
                 Column (
                     modifier = modifier.padding(16.dp)
                 ){
+                    DialogCloseButton(onClick = { mainMenuViewModel.updateShowDeleteEmpireDialog(false) }, modifier = Modifier.align(Alignment.End))
                     Text(
                         text = stringResource(R.string.deleteEmpireTitle),
                         style = MaterialTheme.typography.headlineSmall
@@ -48,16 +50,8 @@ fun DeleteEmpireDialog(
                     )
                     Row(
                         modifier = modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.End
                     ) {
-                        IconButton(
-                            onClick = {mainMenuViewModel.updateShowDeleteEmpireDialog(false)}
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Clear,
-                                contentDescription = "Close"
-                            )
-                        }
                         IconButton(
                             onClick = {mainMenuViewModel.deleteEmpire(updateHasLaunchedEmpireScreen)}
                         ) {

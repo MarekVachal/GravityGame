@@ -1,6 +1,7 @@
 package com.marks2games.gravitygame.battle_game.ui.utils
 
 import android.content.Context
+import com.marks2games.gravitygame.ui.theme.DialogCloseButton
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -15,10 +16,8 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import com.marks2games.gravitygame.ui.theme.ConsoleButton as Button
 import com.marks2games.gravitygame.ui.theme.ConsolePanel as Card
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
@@ -62,14 +61,13 @@ fun BattleInfoDialog(
         ) {
             Card(
                 modifier = modifier
-                    .verticalScroll(rememberScrollState())
                     .wrapContentSize(),
                 shape = RoundedCornerShape(padding)
             ) {
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = modifier
-                        .padding(padding)
+                        .padding(padding).verticalScroll(rememberScrollState())
                 ) {
                     Column(
                         modifier = modifier
@@ -173,15 +171,6 @@ fun BattleInfoDialog(
                                 locationList = snapshot.locations,
                                 battleModel = battleModel
                             )
-                        }
-                        Row (
-                            modifier = modifier
-                                .fillMaxWidth(),
-                            horizontalArrangement = Arrangement.End
-                        ){
-                            Button(onClick = {onDismissRequest()}) {
-                                Icon(painter = painterResource(id = R.drawable.close), contentDescription = "Close icon")
-                            }
                         }
                     }
                 }

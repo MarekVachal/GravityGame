@@ -29,6 +29,7 @@ navigation-compose = "2.10.2"
 play-services-auth = "22.0.0"
 sentry = "8.65.0"
 symbol-processing-gradle-plugin = "2.3.14"
+foundationLayout = "1.13.0"
 
 [libraries]
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
@@ -86,3 +87,4 @@ sentry-android-navigation = { group = "io.sentry", name = "sentry-android-naviga
 sentry-compose-android = { group = "io.sentry", name = "sentry-compose-android", version.ref = "sentry" }
 sentry-kotlin-extensions1 = { group = "io.sentry", name = "sentry-kotlin-extensions", version.ref = "sentry" }
 symbol-processing-gradle-plugin = { group = "com.google.devtools.ksp", name = "symbol-processing-gradle-plugin", version.ref = "symbol-processing-gradle-plugin" }
+androidx-compose-foundation-layout = { group = "androidx.compose.foundation", name = "foundation-layout", version.ref = "foundationLayout" }

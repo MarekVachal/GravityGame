@@ -14,7 +14,7 @@ enum class Resource (
     TRADE_POWER (R.string.tradepower, R.string.tradepowerGenitive, R.string.tradepowerDescription, R.drawable.progress_icon_detail),
     ARMY (R.string.army, R.string.armyGenitive, R.string.armyDescription, R.drawable.warship_material_icon_detail),
     CREDITS (R.string.credits, R.string.creditsGenitive, R.string.creditsDescription, R.drawable.progress_icon_detail),
-    EXPEDITIONS (R.string.expeditions, R.string.expeditionsGenitive, R.string.expeditionsDescription, R.drawable.cruiser),
+    EXPEDITIONS (R.string.expeditions, R.string.expeditionsGenitive, R.string.expeditionsDescription, R.drawable.expedition_icon_detail),
     BIOMASS (R.string.biomass, R.string.biomassGenitive, R.string.biomassDescription, R.drawable.biomass_icon_detail),
     METAL (R.string.metal, R.string.metalGenitive, R.string.metalDescription, R.drawable.metal_icon_detail),
     ORGANIC_SEDIMENTS (R.string.organic_sediments, R.string.organic_sedimentsGenitive, R.string.organic_sedimentsDescritpion, R.drawable.organic_sediments_icon_detail),

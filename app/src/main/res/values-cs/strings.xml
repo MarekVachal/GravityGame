@@ -415,8 +415,9 @@
     <string name="battleResultSaveRetry">Zkusit znovu</string>
     <string name="tradeBack">Zpět</string>
     <string name="tradeCenterTitle">Obchodní centrum</string>
+    <string name="tradeResearchRequired">Pro vstup do obchodního centra musíš vyzkoumat technologii Obchod.</string>
     <string name="tradeBalances">Kredity: %1$s · Obchodní síla: %2$d</string>
-    <string name="tradeStock">Plánovaný sklad: %1$d / %2$d</string>
+    <string name="tradeStock">Sklad: %1$d / %2$d</string>
     <string name="tradeStockLine">%1$s: %2$d</string>
     <string name="tradeTurnHint" formatted="false">Objednávky se provedou v pořadí na začátku dalšího kola, po odečtení 1 % kreditů. Doprava stojí 1 organický sediment za každých započatých 10 kusů.</string>
     <string name="tradeBuy">Koupit</string>

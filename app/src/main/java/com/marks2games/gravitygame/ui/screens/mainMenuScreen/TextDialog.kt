@@ -1,6 +1,8 @@
 package com.marks2games.gravitygame.ui.screens.mainMenuScreen
 
 import android.content.Context
+import androidx.compose.ui.Alignment
+import com.marks2games.gravitygame.ui.theme.DialogCloseButton
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -55,6 +57,7 @@ fun InfoTextDialog(
                         .fillMaxSize(),
                     shape = RoundedCornerShape(16.dp)
                 ){
+                    DialogCloseButton(onClick = { mainMenuModel.openTextDialog(toShow = false) }, modifier = Modifier.align(Alignment.End))
                     Row (
                         modifier = modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.Center

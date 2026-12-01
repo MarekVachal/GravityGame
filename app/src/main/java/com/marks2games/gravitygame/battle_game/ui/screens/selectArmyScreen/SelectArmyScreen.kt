@@ -90,8 +90,7 @@ fun SelectArmyScreen(
     ShipInfoDialog(
         shipType = selectArmyUiState.shipType,
         toShow = selectArmyUiState.showShipInfoDialog,
-        onDismissRequest = onDismissRequest,
-        confirmButton = onDismissRequest
+        onDismissRequest = onDismissRequest
     )
 
     Box(

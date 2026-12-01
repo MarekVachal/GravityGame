@@ -1,6 +1,6 @@
 package com.marks2games.gravitygame.battle_game.ui.screens.battleMapScreen
 
-import android.content.ContentValues
+import com.marks2games.gravitygame.ui.theme.DialogCloseButton
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,7 +24,6 @@ import com.marks2games.gravitygame.ui.theme.ConsoleButton as Button
 import com.marks2games.gravitygame.ui.theme.ConsolePanel as Card
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -34,7 +33,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.res.painterResource
@@ -77,8 +75,7 @@ fun ArmyDialog(
     ShipInfoDialog(
         shipType = movementUiState.shipTypeToShow,
         toShow = movementUiState.showShipInfoDialog,
-        onDismissRequest = closeShipInfoDialog,
-        confirmButton = closeShipInfoDialog
+        onDismissRequest = closeShipInfoDialog
     )
 
     TutorialDialog(
@@ -117,14 +114,13 @@ fun ArmyDialog(
 
             Card(
                 modifier = modifier
-                    .verticalScroll(rememberScrollState())
                     .wrapContentSize(),
                 shape = MaterialTheme.shapes.large
             ) {
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = modifier
-                        .padding(padding)
+                        .padding(padding).verticalScroll(rememberScrollState())
                 ) {
                     Column(
                         modifier = modifier
@@ -274,19 +270,8 @@ fun ArmyDialog(
                             modifier = modifier
                                 .padding(start = padding, end = padding, bottom = padding)
                                 .fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.End
                         ) {
-                            Button(
-                                onClick = onCancel,
-                                contentPadding = PaddingValues(4.dp)
-                            ) {
-                                Icon(
-                                    painter = painterResource(id = R.drawable.close),
-                                    contentDescription = "Close icon",
-                                    modifier = Modifier
-                                        .size(24.dp)
-                                )
-                            }
                             Button(
                                 onClick = onConfirmation
                             ) {

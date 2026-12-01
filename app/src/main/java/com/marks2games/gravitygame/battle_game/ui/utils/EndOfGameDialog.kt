@@ -18,8 +18,7 @@ fun EndOfGameDialog(
     battleModel: BattleViewModel,
     context: Context,
     onDismissRequest: () -> Unit,
-    confirmButton: () -> Unit,
-    dismissButton: () -> Unit
+    confirmButton: () -> Unit
 ){
     if(toShow){
         AlertDialog(
@@ -31,13 +30,7 @@ fun EndOfGameDialog(
                     )
                 }
             },
-            dismissButton = {
-                Button(onClick = dismissButton) {
-                    Text(
-                        text = stringResource(R.string.showMap)
-                    )
-                }
-            },
+
             title = {
                 Text(
                     text = battleModel.setEndOfGameText(

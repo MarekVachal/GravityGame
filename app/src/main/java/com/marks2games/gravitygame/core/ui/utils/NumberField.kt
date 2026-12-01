@@ -1,11 +1,9 @@
 package com.marks2games.gravitygame.core.ui.utils
 
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.TextField
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -21,7 +19,7 @@ fun NumberInputField(
     maxValue: Int
 ) {
     val keyboardController = LocalSoftwareKeyboardController.current
-    TextField(
+    OutlinedTextField(
         value = value,
         onValueChange = { newValue ->
             if (newValue.all { it.isDigit() }) {
@@ -43,6 +41,7 @@ fun NumberInputField(
             }
         ),
         label = label,
+        singleLine = true,
         modifier = modifier.wrapContentWidth()
     )
 }

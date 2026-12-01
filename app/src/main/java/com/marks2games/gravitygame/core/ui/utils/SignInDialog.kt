@@ -1,6 +1,7 @@
 package com.marks2games.gravitygame.core.ui.utils
 
 import android.content.Context
+import com.marks2games.gravitygame.ui.theme.DialogCloseButton
 import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
@@ -56,13 +57,13 @@ fun SignInDialog(
         ) {
             Card(
                 modifier = modifier
-                    .wrapContentSize()
-                    .verticalScroll(rememberScrollState()),
+                    .wrapContentSize(),
                 shape = RoundedCornerShape(16.dp)
             ){
+                DialogCloseButton(onClick = backToMainMenu, modifier = Modifier.align(Alignment.End))
                 Box (
                     contentAlignment = Alignment.Center,
-                    modifier = modifier.padding(16.dp)
+                    modifier = modifier.padding(16.dp).verticalScroll(rememberScrollState())
                 ){
                     Column {
                         Row (

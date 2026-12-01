@@ -1,18 +1,17 @@
 package com.marks2games.gravitygame.building_game.ui.screen
 
 import androidx.compose.foundation.Image
+import com.marks2games.gravitygame.ui.theme.DialogCloseButton
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -35,7 +34,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -48,6 +46,7 @@ import com.marks2games.gravitygame.building_game.data.model.Transport
 import com.marks2games.gravitygame.building_game.data.model.TransportUiState
 import com.marks2games.gravitygame.building_game.ui.utils.PlanetCard
 import com.marks2games.gravitygame.building_game.ui.utils.PlanetList
+import com.marks2games.gravitygame.building_game.ui.utils.TradingResourceRow
 import com.marks2games.gravitygame.building_game.ui.viewmodel.TransportViewModel
 
 @Composable
@@ -75,28 +74,27 @@ fun TransportDialog(
 
     if (toShow && planet != null) {
         Dialog(
-            onDismissRequest = { },
+            onDismissRequest = closeDialog,
             properties = DialogProperties(usePlatformDefaultWidth = false)
         ) {
             Card(
                 modifier = modifier
-                    .wrapContentSize()
-                    .verticalScroll(rememberScrollState())
+                    .fillMaxWidth(0.85f)
             ) {
                 Column(
-                    modifier = modifier
-                        .padding(16.dp),
+                    modifier = modifier.padding(16.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Row(
-                        modifier = modifier,
-                        horizontalArrangement = Arrangement.Center
+                        modifier = modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = stringResource(R.string.transport),
-                            style = MaterialTheme.typography.titleLarge
-                        )
+                        Box{}
+                        Text(text = stringResource(R.string.transport), style = MaterialTheme.typography.titleLarge)
+                        DialogCloseButton(onClick = closeDialog)
+
                     }
                     Row(
                         verticalAlignment = Alignment.CenterVertically
@@ -143,11 +141,12 @@ fun TransportDialog(
                                     Resource.METAL,
                                     Resource.ROCKET_MATERIALS
                                 ).forEach { resource ->
-                                    ResourceRowForPlanet1(
+                                    TransportResourceRow(
                                         transportUiState = transportUiState,
                                         transportModel = transportModel,
                                         resource = resource,
-                                        planet = planet
+                                        planet = planet,
+                                        isPlanet1 = true,
                                     )
                                 }
                             }
@@ -226,14 +225,13 @@ fun TransportDialog(
                                                 Resource.METAL,
                                                 Resource.ROCKET_MATERIALS
                                             ).forEach { resource ->
-                                                empire?.let{ empire ->
-                                                    ResourceRowForPlanet2(
-                                                        transportUiState = transportUiState,
-                                                        resource = resource,
-                                                        empire = empire,
-                                                        transportModel = transportModel
-                                                    )
-                                                }
+                                                TransportResourceRow(
+                                                    transportUiState = transportUiState,
+                                                    transportModel = transportModel,
+                                                    resource = resource,
+                                                    planet = planet2,
+                                                    isPlanet1 = false,
+                                                )
                                             }
                                         }
                                     }
@@ -243,14 +241,11 @@ fun TransportDialog(
                     }
                     Row(
                         modifier = modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.End
                     ) {
                         Button(
-                            onClick = { closeDialog() }
-                        ) { Text("Close") }
-                        Button(
                             onClick = {
-                                addTransportAction(transportUiState.transport)
+                                addTransportAction(transportModel.transportUiState.value.transport)
                                 closeDialog()
                             },
                             enabled = transportUiState.isTransportReady
@@ -265,155 +260,31 @@ fun TransportDialog(
 }
 
 @Composable
-private fun ResourceRowForPlanet1(
+private fun TransportResourceRow(
     transportUiState: TransportUiState,
     transportModel: TransportViewModel,
     resource: Resource,
-    planet: Planet
+    planet: Planet,
+    isPlanet1: Boolean,
 ) {
-    val addIcon = if(transportModel.isAddButtonEnabled(planet, resource, true)) painterResource(R.drawable.add) else painterResource(R.drawable.add_disable)
-    val removeIcon = if(transportModel.isRemoveButtonEnabled(planet, resource, true)) painterResource(R.drawable.remove) else painterResource(R.drawable.remove_disable)
-
-    Row(
-        horizontalArrangement = Arrangement.SpaceEvenly,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            modifier = Modifier
-                .border(
-                    width = 1.dp,
-                    color = MaterialTheme.colorScheme.outline,
-                    shape = RoundedCornerShape(4.dp)
-                )
-                .width(56.dp)
-        ) {
-            Text(
-                modifier = Modifier
-                    .padding(horizontal = 4.dp)
-                    .align(Alignment.Center),
-                text = (transportUiState.transport.exportFromPlanet1[resource] ?: 0).toString()
-            )
-        }
-        Image(
-            painter = painterResource(transportModel.getResourceIcon(resource)),
-            contentDescription = "Resource icon $resource",
-            modifier = Modifier
-                .padding(start = 12.dp)
-                .size(24.dp)
-        )
-        Button(
-            onClick = { transportModel.addResource(resource, true) },
-            enabled = transportModel.isAddButtonEnabled(planet, resource, true),
-            modifier = Modifier
-                .padding(8.dp)
-                .size(24.dp),
-            shape = RectangleShape,
-            contentPadding = PaddingValues(0.dp)
-        ) {
+    val transport = transportUiState.transport
+    val amounts = if (isPlanet1) transport.exportFromPlanet1 else transport.exportFromPlanet2
+    TradingResourceRow(
+        resource = resource,
+        amount = amounts[resource] ?: 0,
+        addEnabled = transportModel.isAddButtonEnabled(planet, resource, isPlanet1),
+        removeEnabled = transportModel.isRemoveButtonEnabled(planet, resource, isPlanet1),
+        onAmountChange = { transportModel.setResourceAmount(planet, resource, isPlanet1, it) },
+        onAdd = { transportModel.addResource(resource, isPlanet1) },
+        onRemove = { transportModel.removeResource(resource, isPlanet1) },
+        resourceIconId = transportModel.getResourceIcon(resource),
+        reversed = !isPlanet1,
+        endContent = {
             Icon(
-                painter = addIcon,
-                contentDescription = "Add",
-                tint = Color.Unspecified
-            )
-        }
-        Button(
-            onClick = { transportModel.removeResource(resource, true) },
-            enabled = transportModel.isRemoveButtonEnabled(planet, resource, true),
-            modifier = Modifier
-                .padding(8.dp)
-                .size(24.dp),
-            shape = RectangleShape,
-            contentPadding = PaddingValues(0.dp)
-        ) {
-            Icon(
-                painter = removeIcon,
-                contentDescription = "Clear",
-                tint = Color.Unspecified
-            )
-        }
-        Icon(
-            Icons.AutoMirrored.Filled.ArrowForward,
-            contentDescription = "Arrow",
-            tint = Color.Unspecified
-        )
-    }
-}
-
-@Composable
-private fun ResourceRowForPlanet2(
-    transportUiState: TransportUiState,
-    transportModel: TransportViewModel,
-    resource: Resource,
-    empire: Empire
-) {
-    val planet = transportModel.getPlanet(
-        planetId = transportUiState.transport.planet2Id!!,
-        empire = empire
-    )
-    planet?.let{ planet ->
-        val removeIcon = if(transportModel.isRemoveButtonEnabled(planet, resource, false)) painterResource(R.drawable.remove) else painterResource(R.drawable.remove_disable)
-        val addIcon = if(transportModel.isAddButtonEnabled(planet, resource, false)) painterResource(R.drawable.add) else painterResource(R.drawable.add_disable)
-        Row(
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                Icons.AutoMirrored.Filled.ArrowBack,
+                imageVector = if (isPlanet1) Icons.AutoMirrored.Filled.ArrowForward else Icons.AutoMirrored.Filled.ArrowBack,
                 contentDescription = "Arrow",
-                tint = Color.Unspecified
+                tint = Color.White
             )
-            Button(
-                onClick = { transportModel.removeResource(resource, false) },
-                enabled = transportModel.isRemoveButtonEnabled(planet, resource, false),
-                modifier = Modifier
-                    .padding(8.dp)
-                    .size(24.dp),
-                shape = RectangleShape,
-                contentPadding = PaddingValues(0.dp)
-            ) {
-                Icon(
-                    painter = removeIcon,
-                    contentDescription = "Clear",
-                    tint = Color.Unspecified
-                )
-            }
-            Button(
-                onClick = { transportModel.addResource(resource, false) },
-                enabled = transportModel.isAddButtonEnabled(planet, resource, false),
-                modifier = Modifier
-                    .padding(8.dp)
-                    .size(24.dp),
-                shape = RectangleShape,
-                contentPadding = PaddingValues(0.dp)
-            ) {
-                Icon(
-                    painter = addIcon,
-                    contentDescription = "Add",
-                    tint = Color.Unspecified
-                )
-            }
-            Image(
-                painter = painterResource(transportModel.getResourceIcon(resource)),
-                contentDescription = "Resource icon $resource",
-                modifier = Modifier
-                    .padding(end = 12.dp)
-                    .size(24.dp)
-            )
-            Box(
-                modifier = Modifier
-                    .border(
-                        width = 1.dp,
-                        color = MaterialTheme.colorScheme.outline,
-                        shape = RoundedCornerShape(4.dp)
-                    )
-                    .width(56.dp)
-            ) {
-                Text(
-                    modifier = Modifier.padding(horizontal = 4.dp),
-                    text = (transportUiState.transport.exportFromPlanet2[resource]
-                        ?: 0).toString()
-                )
-            }
-        }
-    }
+        },
+    )
 }

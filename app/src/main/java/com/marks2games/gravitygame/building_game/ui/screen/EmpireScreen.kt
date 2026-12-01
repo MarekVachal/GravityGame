@@ -4,8 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -42,7 +40,6 @@ import com.marks2games.gravitygame.ui.theme.ConsoleBackButton
 import com.marks2games.gravitygame.ui.theme.ConsoleButton
 import com.marks2games.gravitygame.ui.theme.ConsoleNextTurnButton
 import com.marks2games.gravitygame.ui.theme.ConsoleLoadingPanel
-import com.marks2games.gravitygame.ui.theme.ConsolePanel
 import com.marks2games.gravitygame.ui.theme.consoleGrid
 
 @Composable
@@ -152,25 +149,6 @@ To use it for click on item on transportMenu
                 getTechnologyPrice = { empireModel.getTechnologyPrice() },
                 getColonizationCost = empireModel::getColonizationCost,
             )
-        }
-
-        val fleetCounts = empire.fleet.values.groupingBy { it }.eachCount().toMutableMap()
-        for (planet in empire.planets) {
-            val legacyShip = planet.dockingShip ?: continue
-            fleetCounts[legacyShip] = (fleetCounts[legacyShip] ?: 0) + 1
-        }
-        if (fleetCounts.isNotEmpty()) {
-            ConsolePanel(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()).padding(8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Text(stringResource(R.string.fleet))
-                    for ((ship, count) in fleetCounts.entries.sortedBy { it.key.ordinal }) {
-                        Text("${stringResource(ship.nameNominative)} × $count")
-                    }
-                }
-            }
         }
 
         Box(

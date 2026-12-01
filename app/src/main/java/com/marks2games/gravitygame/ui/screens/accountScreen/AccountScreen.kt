@@ -166,6 +166,7 @@ private fun RenamePlayerDialog(
 
     ConsoleAlertDialog(
         onDismissRequest = onDismiss,
+        closeEnabled = !saving,
         title = { Text(stringResource(R.string.renamePlayer)) },
         text = {
             OutlinedTextField(
@@ -186,11 +187,6 @@ private fun RenamePlayerDialog(
                 enabled = !saving && newName.isNotEmpty() && newName != currentName,
             ) {
                 Text(stringResource(if (saving) R.string.renamePlayerSaving else R.string.renamePlayerSave))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !saving) {
-                Text(stringResource(R.string.cancel))
             }
         },
     )

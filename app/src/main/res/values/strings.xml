@@ -40,7 +40,7 @@
     <string name="infoShipTaskTitle">Display unit info</string>
     <string name="unknown">Unknown</string>
     <string name="numberOfShipsTaskTitle">Number of units in army</string>
-    <string name="closeTutorial">Close tutorial</string>
+    <string name="closeTutorial">Disable tutorial</string>
     <string name="acceptableLossesTitle">Acceptable Losses</string>
     <string name="armyDialogSendShipTitle">Attack with units</string>
     <string name="timerTaskTitle">Timer</string>
@@ -444,8 +444,9 @@
     <string name="battleResultSaveRetry">Try again</string>
     <string name="tradeBack">Back</string>
     <string name="tradeCenterTitle">Trade Center</string>
+    <string name="tradeResearchRequired">Research the Trade technology to unlock the Trade Center.</string>
     <string name="tradeBalances">Credits: %1$s · Tradepower: %2$d</string>
-    <string name="tradeStock">Projected storage: %1$d / %2$d</string>
+    <string name="tradeStock">Storage: %1$d / %2$d</string>
     <string name="tradeStockLine">%1$s: %2$d</string>
     <string name="tradeTurnHint" formatted="false">Orders run in sequence at the start of the next turn, after the 1% credit deduction. Transport uses 1 organic sediment per started batch of 10 units.</string>
     <string name="tradeBuy">Buy</string>

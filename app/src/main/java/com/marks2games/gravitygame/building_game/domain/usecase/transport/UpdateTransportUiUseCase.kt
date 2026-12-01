@@ -13,7 +13,8 @@ class UpdateTransportUiUseCase @Inject constructor() {
         transport: Transport,
         isForPlanet1: Boolean,
         isAdding: Boolean,
-        modifiedEmpire: Empire?
+        modifiedEmpire: Empire?,
+        units: Int = 1,
     ): Empire? {
         if(modifiedEmpire != null){
             val planet1 = modifiedEmpire.planets.firstOrNull { it.id == transport.planet1Id }?: return modifiedEmpire
@@ -21,7 +22,7 @@ class UpdateTransportUiUseCase @Inject constructor() {
             var updatedEmpire = modifiedEmpire
 
             val (exported, imported) = if (isForPlanet1) planet1 to planet2 else planet2 to planet1
-            val d = delta(isAdding)
+            val d = if (isAdding) units else -units
             val updatedExported = exported.updateStock(resource, -d)
             val updatedImported = if (!isCostChange) {
                 imported.updatePossibleIncome(resource, +d)
@@ -43,10 +44,6 @@ class UpdateTransportUiUseCase @Inject constructor() {
         }
 
     }
-}
-
-private fun delta(isAdding: Boolean) : Int{
-    return if (isAdding) +1 else -1
 }
 
 private fun Map<Resource, Int>.withDelta(resource: Resource, d: Int) =
