@@ -2,7 +2,7 @@ plugins {
     id("com.android.application")
     //id("org.jetbrains.kotlin.android") version "2.3.10"
     id("org.jetbrains.kotlin.plugin.serialization") version "2.4.21"
-    id("org.jetbrains.kotlin.plugin.compose") version "2.4.21"
+    id("org.jetbrains.kotlin.plugin.compose")
     id("com.google.devtools.ksp")
     id("com.google.gms.google-services")
     id("io.sentry.android.gradle") version "6.27.0"
@@ -21,9 +21,9 @@ android {
     signingConfigs {
         create("release") {
             storeFile = providers.gradleProperty("releaseStoreFile").orNull?.let { file(it) }
-            storePassword = project.findProperty("storePassword") as String
-            keyAlias = project.findProperty("keyAlias") as String
-            keyPassword = project.findProperty("keyPassword") as String
+            storePassword = providers.gradleProperty("storePassword").orNull
+            keyAlias = providers.gradleProperty("keyAlias").orNull
+            keyPassword = providers.gradleProperty("keyPassword").orNull
             storeType = "PKCS12"
         }
     }
@@ -119,6 +119,7 @@ sentry {
 }
 
 dependencies {
+    implementation(project(":shared"))
 
     implementation(libs.androidx.compose.foundation.layout)
     // Explicit dependency for serialized models and their JSON tests.

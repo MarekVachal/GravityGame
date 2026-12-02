@@ -1,0 +1,96 @@
+# Steam desktop port — Phase 1 build bridge
+
+## Implementation and scope
+
+The initial Gradle build included only `:app`. The bridge adds `:shared` (Android-KMP library and desktop JVM variants) and `:desktopApp` (Kotlin/JVM Compose launcher). Both clients consume the same GameType definition. The 960 × 540 resizable offline window displays Gravity Game, the enum entries and the result of parsing SCORED. Closing it exits the application. Android keeps its existing activities, Hilt/Firebase setup, application ID, release keystore configuration, version code 14 and version name 1.3.1.
+
+At baseline Git reported branch `feature/steam-desktop` and only untracked `docs/`. The approved analysis on this branch is [docs/STEAM_PORT_ANALYSIS.md](../STEAM_PORT_ANALYSIS.md). Its contents matched the full previously approved plan. The compatibility finding was added in place.
+
+## File inventory
+
+| Action | Repository path |
+|---|---|
+| Modified | `.gitignore` — excludes generated build trees for the new modules |
+| Modified | `settings.gradle.kts` — includes the two modules |
+| Modified | `build.gradle.kts` — Android-KMP and Compose compiler plugin declarations |
+| Modified | `app/build.gradle.kts` — shared dependency, inherited Compose compiler version and optional release signing properties during configuration |
+| Moved intact | `app/src/main/java/com/marks2games/gravitygame/battle_game/data/model/enum_class/GameType.kt` → `shared/src/commonMain/kotlin/com/marks2games/gravitygame/battle_game/data/model/enum_class/GameType.kt` |
+| Created | `shared/build.gradle.kts` |
+| Created | `shared/src/commonTest/kotlin/com/marks2games/gravitygame/battle_game/data/model/enum_class/GameTypeTest.kt` |
+| Created | `desktopApp/build.gradle.kts` |
+| Created | `desktopApp/src/main/kotlin/com/marks2games/gravitygame/desktop/Main.kt` |
+| Created | `docs/desktop/Inspect-DesktopImage.ps1` — read-only artifact inspection, including nested archives |
+| Updated | `docs/STEAM_PORT_ANALYSIS.md` — distinguishes the supported plugin API from the tested vendor version range |
+| Created | `docs/desktop/STEAM_PORT_PROGRESS.md` — this record |
+
+## Toolchain and dependency decisions
+
+| Component | Baseline and Phase 1 decision |
+|---|---|
+| Gradle, AGP | Wrapper 9.9.2, AGP 9.5.2. Use `com.android.kotlin.multiplatform.library` from the same AGP and its `kotlin.android` DSL with Android host tests enabled. |
+| Kotlin | KGP, Compose compiler and existing Android serialization plugin 2.4.21. Reuse root KGP for both Kotlin plugins. Compile the bridge for Java 17 and keep Android minimum 29 / compile SDK 37. |
+| Compose | Android BOM 2026.11.01, foundation/layout 1.13.0. Add JetBrains Compose Gradle plugin 1.12.2 and its Windows x64 Desktop runtime for the launcher. Android retains its existing BOM. |
+| Annotation processing and DI | KSP root plugin 2.3.6, buildscript catalog dependency 2.3.14, Hilt 2.60.1. Preserve existing declarations. Shared and desktop require neither processor. |
+| JDK and host | Windows 11 amd64. Studio launcher JBR 25.0.4. Gradle daemon criteria select Oracle 23, with Oracle 23.0.2+7-58 installed. jpackage and jlink require a full packaging JDK. |
+| Testing | Common tests use Kotlin test. The three fixtures exercise FREE/SCORED order and parsing, rejection of unknown/empty/case/whitespace variants, and a missing field via a safe call. The original extension receiver is non-null String. Invalid input returns null. Callers still choose their own fallback. |
+
+Google documents the Android-KMP plugin and host-test DSL. JetBrains lists Windows x64 and JDK 17+ packaging. Kotlin's published fully supported range for 2.4.21 ends at Gradle 9.7.0 and AGP 9.3.1. Local execution establishes what works here; it cannot extend vendor coverage. No toolchain downgrade or compatibility-check suppression was introduced. [Android-KMP library plugin](https://developer.android.com/kotlin/multiplatform/plugin) · [KMP version table](https://kotlinlang.org/docs/multiplatform/multiplatform-compatibility-guide.html) · [Compose compatibility](https://kotlinlang.org/docs/multiplatform/compose-compatibility-and-versioning.html)
+
+The shared enum and parser need only common Kotlin. There is no JVM intermediate source set in this slice. The existing matchmaking caller retains its null handling. Release signing values are nullable during Gradle configuration, so configuring desktop tasks does not dereference absent Android passwords. Android release signing still uses the original PKCS12 configuration and property names.
+
+## Validation record
+
+| Check | Result |
+|---|---|
+| Baseline Android debug assembly | PASS via Android Studio Gradle. First plain-shell wrapper invocation could not start Java. |
+| Baseline Android unit tests | PASS, 46 passed, 0 skipped, 0 failed. No pre-existing test failure observed. |
+| Shared model inspection | PASS. Original and relocated IDE contents match, and the source index finds one production enum and extension. |
+| Initial integrated build | A migration buildscript error passed a TaskProvider to Compose's dependsOn DSL. Corrected to the task name and reran validation. |
+| Final Android debug assembly and Android unit tests | PASS via Windows wrapper, 46 tests across 14 XML suites, 0 failures, errors or skips. |
+| Shared Android host tests | PASS, 3 tests, 0 failures, errors or skips. |
+| Shared desktop JVM tests | PASS, 3 tests, 0 failures, errors or skips. |
+| Windows createDistributable | PASS. Final combined wrapper invocation finished successfully (2m 21s). The package task was up to date following the preceding Studio build, whose tool connection timed out. Image verified present on disk. |
+
+The image root contains `GravityGame.exe`, `app/` and `runtime/`. The app payload has 47 JARs, including the launcher and shared JVM artifact, and `skiko-windows-x64.dll`. The runtime release manifest identifies Java 23.0.2 and seven modules including java.desktop. Explicit package inputs are the desktop jar task output and runtimeClasspath. No Android assets or root project directory is a packaging input.
+
+The workspace still lists `app/src/main/assets/service-account.json`. Its contents and validity were not examined. This inspection concerns the Windows image and nested archives. Runtime binaries and the jlink modules image come from the packaging JDK. Path and text-marker checks cannot certify arbitrary binary content.
+
+**Artifact inspection — PASS.** The read-only scanner traversed 192 files, 48 archives and 10,147 archive entries. It found one Skiko DLL and flagged zero paths or credential markers. Windows PowerShell initially blocked direct script execution. The successful run used a process-local RemoteSigned policy, an explicit image path and the .NET compression assembly. No system execution policy was changed.
+
+**Android launch — NOT RUN.** Android Studio returned “No running devices found.” The debug APK and 46 unit tests passed. Follow the offline emulator procedure below.
+
+**Clean Windows VM — NOT RUN.** No clean test VM was available in this session. The no-Java VM procedure below is a separate acceptance gate.
+
+**Packaged Windows host launch — PASS.** With JAVA_HOME and JDK_HOME cleared and PATH limited to Windows System32, the launcher started a child GravityGame process with the “Gravity Game” window. The child loaded `runtime\bin\server\jvm.dll` from the generated image. Closing that window normally returned exit code 0. The first probe timed out because it watched only the parent process. Visual label and resize checks remain part of the manual clean-VM procedure.
+
+## Repeat the build and smoke checks
+
+From the repository root in PowerShell, select the supported local packaging JDK. The path below uses the Oracle JDK provisioned by this project's daemon criteria on the development machine. On a different workstation set JAVA_HOME to its full x64 JDK path.
+
+```powershell
+$env:JAVA_HOME = Join-Path $env:USERPROFILE '.gradle\jdks\oracle_corporation-23-amd64-windows.2'
+.\gradlew.bat :app:assembleDebug :app:testDebugUnitTest
+.\gradlew.bat :shared:desktopTest :shared:testAndroidHostTest
+.\gradlew.bat :desktopApp:createDistributable
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\docs\desktop\Inspect-DesktopImage.ps1
+```
+
+**Windows image:** `C:\Projects\GravityGame\desktopApp\build\compose\binaries\main\app\GravityGame\`  
+**Launcher:** `C:\Projects\GravityGame\desktopApp\build\compose\binaries\main\app\GravityGame\GravityGame.exe`
+
+For the clean-VM gate, copy the **whole image directory** to a standard-user Windows x64 VM without Java installed, e.g. `C:\Games\Gravity Game\`. Disconnect networking. Check `where.exe java` returns no matches and JAVA_HOME is empty. Run `& 'C:\Games\Gravity Game\GravityGame.exe'`. Check the title, FREE and SCORED labels and parsed SCORED value, resize the window, and close it normally. In a second same-user PowerShell, while the window is open, run `(Get-Process GravityGame).Modules | Where-Object ModuleName -eq 'jvm.dll' | Select-Object FileName`. Expect the path under that copied image's runtime directory. After closing, verify the launched process exited. Building the project requires a JDK; players receive the bundled runtime.
+
+For the Android launch gate, start a disposable API 29+ Android emulator with no player account and networking disabled before launch. From the project root run the following, substituting the emulator serial shown by the first command. Keep it offline for this smoke check.
+
+```powershell
+$adb = Join-Path $env:LOCALAPPDATA 'Android\Sdk\platform-tools\adb.exe'
+& $adb devices
+& $adb -s emulator-5554 install -r app/build/outputs/apk/debug/app-debug.apk
+& $adb -s emulator-5554 shell am start -W -n com.marks2games.gravitygame/.MainActivity
+```
+
+Verify the existing landscape startup screen renders, the app responds to input and logcat shows no fatal startup error. Use a disposable device to avoid signing conflicts or touching an existing player's installation.
+
+## Next review
+
+Complete any open Phase 1 acceptance checks and review the vendor compatibility gap and artifact inspection before marking the bridge release-ready. The next **separate** implementation task after approval is the first offline battle slice, extracting map topology and deterministic engine fixtures while Android remains the behavioral reference.

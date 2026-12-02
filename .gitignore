@@ -3,6 +3,8 @@ Thumbs.db
 .idea/
 *.iml
 /build
+/shared/build/
+/desktopApp/build/
 /release/
 .gradle
 .caches/

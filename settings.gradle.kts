@@ -17,5 +17,5 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "GravityGame"
-include(":app")
+include(":app", ":shared", ":desktopApp")
  
