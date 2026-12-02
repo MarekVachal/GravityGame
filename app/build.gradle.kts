@@ -43,6 +43,7 @@ android {
 
     buildTypes {
         debug{
+            enableUnitTestCoverage = providers.gradleProperty("battleCoverage").orNull == "true"
             isMinifyEnabled = false
             isShrinkResources = false
             isDebuggable = true
@@ -189,6 +190,7 @@ dependencies {
 
     //Testing
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.junit.jupiter)
     testImplementation(libs.mockito.core)
     testImplementation(libs.mockito.kotlin)
@@ -205,6 +207,21 @@ dependencies {
     kspAndroidTest(libs.hilt.android.compiler)
 }
 
+
+val battleScenarios = providers.gradleProperty("battleScenarios").orElse("0")
+val battleSeed = providers.gradleProperty("battleSeed").orElse("1000")
+val battleCsv = layout.buildDirectory.file("reports/battle-simulation/results.csv")
+
+tasks.withType<Test>().configureEach {
+    if (name == "testDebugUnitTest") {
+        systemProperty("battle.scenarios", battleScenarios.get())
+        systemProperty("battle.seed", battleSeed.get())
+        if (battleScenarios.get().toInt() > 0) {
+            systemProperty("battle.csv", battleCsv.get().asFile.absolutePath)
+            outputs.files(battleCsv, layout.buildDirectory.file("reports/battle-simulation/expanded.csv"))
+        }
+    }
+}
 
 hilt {
     enableAggregatingTask = true

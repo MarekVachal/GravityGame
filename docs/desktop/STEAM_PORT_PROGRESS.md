@@ -94,3 +94,17 @@ Verify the existing landscape startup screen renders, the app responds to input 
 ## Next review
 
 Complete any open Phase 1 acceptance checks and review the vendor compatibility gap and artifact inspection before marking the bridge release-ready. The next **separate** implementation task after approval is the first offline battle slice, extracting map topology and deterministic engine fixtures while Android remains the behavioral reference.
+
+## Phase 1B — Android battle regression baseline
+
+The baseline is revision `22ca43df7aa0386607ea947c1aa02ce97e61e49d`. Added 11 fast Android regression cases and an opt-in seeded simulation case that runs the production map, engine, combat and planner without Firebase. Final wrapper validation passed 57 Android tests and skipped the opt-in case. Both shared targets passed three tests. The desktop image task and archive inspection passed. The extended batch completed 100 battles with zero invariant violations. The Phase 1 manual device and clean-VM checks above still apply.
+
+Files added are `app/src/test/java/com/marks2games/gravitygame/battle_game/domain/BattleRulesRegressionTest.kt`, `app/src/test/java/com/marks2games/gravitygame/battle_game/domain/HeadlessBattleTest.kt`, `docs/testing/BATTLE_TESTING_STRATEGY.md` and `docs/testing/BATTLE_TEST_BASELINE.md`. This progress document and `app/build.gradle.kts` were updated. The build change forwards scenario count, seed and CSV path to the test process and enables AGP unit coverage on demand. No production Kotlin or gameplay was changed.
+
+Review the reproduced simultaneous-Warper asymmetry and the open engine migration gates before approving Phase 2A. [Testing strategy](../testing/BATTLE_TESTING_STRATEGY.md) · [Baseline and results](../testing/BATTLE_TEST_BASELINE.md)
+
+## Phase 1C — Critical battle regression coverage
+
+Added independent combat and mirrored-perspective fixtures, deterministic starting-fleet redistribution tests, scored ship-ID and settlement checks, and virtual-time timer and coordinator tests. The expanded simulation remains opt-in. The production change is limited to a defaulted Random argument for opening deployment. Phase 1B's historical results and the Phase 1 manual acceptance checks remain recorded above.
+
+The mirrored Warper result and local capacity overflow are reproduced and prioritized for review. The phase report lists execution results, coverage comparisons and the complete file inventory. [Phase 1C report](../testing/BATTLE_PHASE_1C_REPORT.md) · [Defect register](../testing/BATTLE_DEFECT_REGISTER.md)

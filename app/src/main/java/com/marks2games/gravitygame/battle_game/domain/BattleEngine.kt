@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import javax.inject.Inject
+import kotlin.random.Random
 
 data class Battlefield(
     val player1Base: Int,
@@ -231,12 +232,12 @@ class BattleEngine @Inject constructor() {
     fun hasExceededBaseLimit(player: Players): Boolean =
         locations[battlefield.baseOf(player)].hasExceededShipLimit(battlefield.shipLimitOnPosition)
 
-    fun distributeStartingFleet(player: Players) {
+    fun distributeStartingFleet(player: Players, random: Random = Random.Default) {
         if (!hasExceededBaseLimit(player)) return
 
         val baseId = battlefield.baseOf(player)
         val updated = locations.toMutableList()
-        val ships = updated[baseId].myShipList.shuffled()
+        val ships = updated[baseId].myShipList.shuffled(random)
         for (ship in ships) {
             val base = updated[baseId]
             val destinations = base.getConnectionsList()
@@ -244,7 +245,7 @@ class BattleEngine @Inject constructor() {
                 .toMutableList()
             if (base.canAddMoreShips(battlefield.shipLimitOnPosition)) destinations.add(baseId)
 
-            val destination = destinations.random()
+            val destination = destinations.random(random)
             updated[baseId] = base.copy(myShipList = base.myShipList - ship)
             val target = updated[destination]
             updated[destination] = target.copy(myShipList = target.myShipList + ship.withMovement(currentPosition = destination))
@@ -307,10 +308,14 @@ class BattleEngine @Inject constructor() {
 
         val playerBaseCaptured = locations[battlefield.baseOf(player)].owner == opponent
         val opponentBaseCaptured = locations[battlefield.baseOf(opponent)].owner == player
+        val playerFleetDestroyed = locations.all { it.myShipList.isEmpty() }
+        val opponentFleetDestroyed = locations.all { it.enemyShipList.isEmpty() }
         return when {
             playerBaseCaptured && opponentBaseCaptured -> BattleResultEnum.DRAW
-            playerBaseCaptured || locations.all { it.myShipList.isEmpty() } -> BattleResultEnum.LOSE
-            opponentBaseCaptured || locations.all { it.enemyShipList.isEmpty() } -> BattleResultEnum.WIN
+            !playerBaseCaptured && !opponentBaseCaptured && playerFleetDestroyed && opponentFleetDestroyed ->
+                BattleResultEnum.DRAW
+            playerBaseCaptured || playerFleetDestroyed -> BattleResultEnum.LOSE
+            opponentBaseCaptured || opponentFleetDestroyed -> BattleResultEnum.WIN
             else -> null
         }
     }
