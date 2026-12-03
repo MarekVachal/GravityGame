@@ -209,16 +209,20 @@ dependencies {
 
 
 val battleScenarios = providers.gradleProperty("battleScenarios").orElse("0")
+val battleExactIds = providers.gradleProperty("battleExactIds").orElse("true")
 val battleSeed = providers.gradleProperty("battleSeed").orElse("1000")
-val battleCsv = layout.buildDirectory.file("reports/battle-simulation/results.csv")
+val replayDirectory = if (battleExactIds.get().toBoolean()) "exact" else "type-count"
+val simulationReports = layout.buildDirectory.dir("reports/battle-simulation/master/$replayDirectory")
+val battleCsv = simulationReports.map { it.file("results.csv") }
 
 tasks.withType<Test>().configureEach {
     if (name == "testDebugUnitTest") {
         systemProperty("battle.scenarios", battleScenarios.get())
+        systemProperty("battle.exactIds", battleExactIds.get())
         systemProperty("battle.seed", battleSeed.get())
         if (battleScenarios.get().toInt() > 0) {
             systemProperty("battle.csv", battleCsv.get().asFile.absolutePath)
-            outputs.files(battleCsv, layout.buildDirectory.file("reports/battle-simulation/expanded.csv"))
+            outputs.dir(simulationReports)
         }
     }
 }

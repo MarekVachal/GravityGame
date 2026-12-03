@@ -559,4 +559,6 @@
     <string name="achievementEmpireSpaceTravel">Road to the stars</string>
     <string name="achievementEmpireSpaceTravelDescription">Complete Space travelling research.</string>
     <string name="googleSignInFailed">Google sign-in failed. Try again.</string>
+    <string name="battleDeploymentRejected">Your base is over capacity. Undo or adjust your moves and end the turn again.</string>
+    <string name="battleInvalidDeployment">The battle deployments could not be synchronized. Exit this battle.</string>
 </resources>

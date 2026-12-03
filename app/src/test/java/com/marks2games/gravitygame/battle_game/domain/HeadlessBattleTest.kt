@@ -2,7 +2,6 @@ package com.marks2games.gravitygame.battle_game.domain
 
 import com.marks2games.gravitygame.battle_game.data.model.Location
 import com.marks2games.gravitygame.battle_game.data.model.enum_class.Players
-import com.marks2games.gravitygame.battle_game.data.model.realtime_database.AcceptableLost
 import com.marks2games.gravitygame.battle_game.data.model.realtime_database.SimplifiedMove
 import com.marks2games.gravitygame.battle_game.data.model.realtime_database.SimplifiedShip
 import com.marks2games.gravitygame.battle_game.domain.ai.AiDifficulty
@@ -39,6 +38,7 @@ internal data class SimulationResult(
     val violation: String = "",
     val firstCasualties: Int = 0,
     val secondCasualties: Int = 0,
+    val idSubstitutions: Int = 0,
 )
 
 internal class HeadlessBattle(
@@ -48,6 +48,7 @@ internal class HeadlessBattle(
     private val second: Deployment,
     private val turnLimit: Int = 24,
     private val actionLimit: Int = 300,
+    private val exactIds: Boolean = System.getProperty("battle.exactIds", "true").toBoolean(),
 ) {
     private val engine = BattleEngine()
 
@@ -59,6 +60,7 @@ internal class HeadlessBattle(
     ): SimulationResult {
         var turns = 0
         var actions = 0
+        var substitutions = 0
         engine.setMap(field, map)
         engine.createArmy(p1, firstFleet)
         engine.applyOpponentMove(SimplifiedMove(emptyList(), secondFleet.map {
@@ -83,6 +85,7 @@ internal class HeadlessBattle(
             }, violation,
             firstFleet.size - engine.snapshot.value.locations.sumOf { it.myShipList.size },
             secondFleet.size - engine.snapshot.value.locations.sumOf { it.enemyShipList.size },
+            substitutions,
         )
         return try {
             while (turns < turnLimit) {
@@ -96,14 +99,33 @@ internal class HeadlessBattle(
                 if (actions + count > actionLimit) return finish("ACTION_LIMIT")
                 actions += count
                 // The first planner's enemy fleet is the engine's local fleet.
-                for (move in wireMove(ours).simplifiedShipList.filter { it.startingPosition != it.currentPosition }) {
-                    val start = checkNotNull(move.startingPosition)
-                    val destination = checkNotNull(move.currentPosition)
-                    val type = com.marks2games.gravitygame.core.data.model.enum_class.ShipType.valueOf(move.shipType)
-                    engine.moveFleet(start, destination, mapOf(type to 1), ours[destination].enemyAcceptableLost)
+                if (exactIds) {
+                    check(engine.applyDeployment(wireMove(ours), isSetup = false, local = true)) { "Invalid local deployment" }
+                    check(engine.snapshot.value.locations.map { it.myShipList.map(Ship::id) } ==
+                        ours.map { it.enemyShipList.map(Ship::id) }) { "Local ID substitution" }
+                } else {
+                    // Resolve the historical type/count selection against each ordered source fleet.
+                    // The DTO describes a simultaneous turn. An arrival may depend on a later departure.
+                    val remaining = board.map { it.myShipList.toMutableList() }
+                    val arrivals = List(board.size) { mutableListOf<SimplifiedShip>() }
+                    for (order in wireMove(ours).simplifiedShipList.filter { it.startingPosition != it.currentPosition }) {
+                        val start = checkNotNull(order.startingPosition)
+                        val destination = checkNotNull(order.currentPosition)
+                        val type = com.marks2games.gravitygame.core.data.model.enum_class.ShipType.valueOf(order.shipType)
+                        val selected = remaining[start].selectMovable(type, 1).single()
+                        remaining[start].remove(selected)
+                        if (selected.id != order.id) substitutions++
+                        arrivals[destination].add(order.copy(id = selected.id))
+                    }
+                    val orders = board.indices.flatMap { position ->
+                        remaining[position].map { SimplifiedShip(it.id, position, position, it.type.name) } + arrivals[position]
+                    }
+                    val deployment = wireMove(ours).copy(simplifiedShipList = orders)
+                    check(engine.applyDeployment(deployment, isSetup = false, local = true)) { "Invalid type/count deployment" }
                 }
-                ours.forEach { engine.setAcceptableLoss(it.id, it.enemyAcceptableLost) }
-                engine.applyOpponentMove(wireMove(theirs), false)
+                check(engine.applyOpponentMove(wireMove(theirs), false)) { "Invalid opponent deployment" }
+                check(engine.snapshot.value.locations.map { it.enemyShipList.map(Ship::id) } ==
+                    theirs.map { it.enemyShipList.map(Ship::id) }) { "Remote ID substitution" }
                 val before = engine.snapshot.value.locations.sumOf { it.myShipList.size + it.enemyShipList.size }
                 val losses = engine.conductBattles(p1, p2)
                 val after = engine.snapshot.value.locations.sumOf { it.myShipList.size + it.enemyShipList.size }
@@ -111,6 +133,7 @@ internal class HeadlessBattle(
                 check(before - after == losses.player + losses.opponent) { "Casualties do not match removed ships" }
                 engine.result(p1)?.let { return finish(it.name) }
                 engine.prepareTurn()
+                engine.beginPlanning()
             }
             finish("TURN_LIMIT")
         } catch (e: TimeoutCancellationException) {
@@ -122,12 +145,7 @@ internal class HeadlessBattle(
         }
     }
 
-    private fun wireMove(board: List<Location>) = SimplifiedMove(
-        board.map { AcceptableLost(it.id, it.enemyAcceptableLost) },
-        board.flatMap { node -> node.enemyShipList.map {
-            SimplifiedShip(it.id, node.id, it.startingPosition, it.type.name)
-        } },
-    )
+    private fun wireMove(board: List<Location>) = board.opponentDeployment()
 }
 
 private fun validateDeployment(before: List<Location>, after: List<Location>, hostile: Players, limit: Int) {
@@ -165,8 +183,27 @@ class HeadlessBattleTest {
             assertEquals(first, ai(19, difficulty, p1, p2).plan(board, map.battlefield()))
             validateDeployment(board, first, p1, map.shipLimitOnPosition)
             val empty = board.map { it.copy(enemyShipList = emptyList()) }
-            assertEquals(empty, ai(19, difficulty, p1, p2).plan(empty, map.battlefield()))
+            assertEquals(empty.map { if (map.battlefield().isBase(it.id)) it.copy(enemyAcceptableLost = battleLossRange.last) else it }, ai(19, difficulty, p1, p2).plan(empty, map.battlefield()))
         }
+    }
+
+    @Test
+    fun exactReplayMovesTheSecondOfTwoIdenticalTypes() = runBlocking {
+        val planner = Deployment { board, _ ->
+            val start = board.single { it.enemyShipList.isNotEmpty() }
+            val chosen = start.enemyShipList.last()
+            board.map { node -> when (node.id) {
+                start.id -> node.copy(enemyShipList = start.enemyShipList.dropLast(1))
+                1 -> node.copy(enemyShipList = listOf(chosen.withMovement(
+                    currentPosition = 1, startingPosition = start.id, hasMoved = true)))
+                else -> node
+            } }
+        }
+        val replay = HeadlessBattle(map.locationList, map.battlefield(), planner, Deployment { board, _ -> board },
+            turnLimit = 1, exactIds = true)
+        val result = replay.run(listOf(Cruiser(-41), Cruiser(-12)), listOf(Cruiser(-90)))
+        assertEquals("", result.violation)
+        assertTrue(result.finalBoard.contains("0:PLAYER1:[-41]:[]|1:PLAYER1:[-12]:[]"))
     }
 
     @Test
@@ -193,7 +230,7 @@ class HeadlessBattleTest {
         val baseSeed = System.getProperty("battle.seed", "1000").toInt()
         val out = File(requireNotNull(System.getProperty("battle.csv")))
         out.parentFile?.mkdirs()
-        out.writeText("id,seed,map,fleet1,fleet2,difficulty1,difficulty2,termination,turns,actions,finalBoard,violation,elapsedMs\n")
+        out.writeText("id,seed,map,fleet1,fleet2,difficulty1,difficulty2,termination,turns,actions,finalBoard,violation,p1Casualties,p2Casualties,idSubstitutions,elapsedMs\n")
         val failures = mutableListOf<Int>()
         repeat(count) { id ->
             val seed = baseSeed + id
@@ -205,7 +242,7 @@ class HeadlessBattleTest {
             fun quote(value: String) = "\"" + value.replace("\"", "\"\"") + "\""
             out.appendText(listOf(id, seed, "TINY", "C-D-G-W", "C-D-G-W", level, level,
                 result.termination, result.turns, result.actions, quote(result.finalBoard),
-                quote(result.violation), (System.nanoTime() - start) / 1_000_000).joinToString(",") + "\n")
+                quote(result.violation), result.firstCasualties, result.secondCasualties, result.idSubstitutions, (System.nanoTime() - start) / 1_000_000).joinToString(",") + "\n")
             if (result.violation.isNotEmpty()) failures += seed
         }
         assertTrue("Failing seeds: $failures. Results: $out", failures.isEmpty())

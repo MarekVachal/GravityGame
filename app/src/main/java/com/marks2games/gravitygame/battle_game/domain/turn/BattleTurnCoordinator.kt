@@ -13,6 +13,7 @@ import com.marks2games.gravitygame.battle_game.domain.ai.AiDifficulty
 import com.marks2games.gravitygame.battle_game.data.model.enum_class.GameType
 import com.marks2games.gravitygame.battle_game.domain.ScoredBattleRepository
 import com.marks2games.gravitygame.battle_game.domain.ScoredFleet
+import com.marks2games.gravitygame.core.data.model.enum_class.ShipType
 import io.sentry.Sentry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -37,12 +38,13 @@ interface BattleClock {
 }
 
 enum class BattleTurnPhase {
-    SETUP, READY, WAITING_FOR_OPPONENT, CALCULATING_AI, STARTING_NEXT_TURN, FINISHED
+    SETUP, READY, WAITING_FOR_OPPONENT, CALCULATING_AI, STARTING_NEXT_TURN, SYNC_ERROR, FINISHED
 }
 
 data class BattleTurnState(
     val turn: Int = 0,
     val phase: BattleTurnPhase = BattleTurnPhase.SETUP,
+    val deploymentRejections: Int = 0,
     val timed: Boolean = false,
     val endReason: EndOfGameType? = null,
     val scored: Boolean = false,
@@ -109,7 +111,14 @@ class BattleTurnCoordinator @Inject constructor(
             if (onlineGame == null) {
                 engine.createOfflineOpponent(game.opponent)
             } else if (isActive(game)) {
-                syncOpponent(game, isSetup = true)
+                try {
+                    syncOpponent(game, isSetup = true)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    failExchange(game)
+                    Sentry.captureException(e)
+                }
             }
             if (isActive(game)) {
                 engine.clearEnemyRecord()
@@ -128,13 +137,32 @@ class BattleTurnCoordinator @Inject constructor(
         }
     }
 
+    private fun canPlan(): Boolean = session?.let { game ->
+        isActive(game) && _state.value.phase == BattleTurnPhase.READY &&
+            playerData.playerData.value.player == game.player
+    } == true
+
+    fun moveFleet(start: Int, destination: Int, fleet: Map<ShipType, Int>, acceptableLoss: Int) =
+        canPlan() && engine.moveFleet(start, destination, fleet, acceptableLoss)
+
+    fun setAcceptableLoss(position: Int, value: Int) = canPlan() && engine.setAcceptableLoss(position, value)
+
+    fun undoLastMove() {
+        if (canPlan()) engine.undoLastMove()
+    }
+
     fun requestTurn() {
         session?.let(::requestTurn)
     }
 
     private fun requestTurn(game: Session) {
-        if (!isActive(game) || _state.value.phase != BattleTurnPhase.READY) return
+        if (session !== game || !canPlan()) return
 
+        if (_state.value.turn == 0 && !engine.distributeStartingFleet(game.player)) {
+            _state.update { it.copy(deploymentRejections = it.deploymentRejections + 1) }
+            if (game.onlineGame != null) game.timer.restartTurn()
+            return
+        }
         val phase = if (game.onlineGame == null) {
             BattleTurnPhase.CALCULATING_AI
         } else {
@@ -149,7 +177,6 @@ class BattleTurnCoordinator @Inject constructor(
         game.timer.stopTimer()
         engine.prepareTurn()
         game.clearMovement()
-        if (_state.value.turn == 0) engine.distributeStartingFleet(game.player)
         _state.update { it.copy(turn = it.turn + 1) }
 
         if (game.onlineGame != null) {
@@ -158,11 +185,12 @@ class BattleTurnCoordinator @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                failExchange(game)
                 Sentry.captureException(e)
                 return
             }
         } else {
-            engine.playAiTurn(game.player, game.opponent, checkNotNull(game.aiDifficulty))
+            if (!engine.playAiTurn(game.player, game.opponent, checkNotNull(game.aiDifficulty)) { isActive(game) }) failExchange(game)
         }
 
         if (!isActive(game)) return
@@ -180,19 +208,38 @@ class BattleTurnCoordinator @Inject constructor(
         _state.update { it.copy(phase = BattleTurnPhase.STARTING_NEXT_TURN) }
         delay(1_000)
         if (!isActive(game)) return
+        engine.beginPlanning()
         _state.update { it.copy(phase = BattleTurnPhase.READY) }
         if (game.onlineGame != null) game.timer.restartTurn()
     }
 
     private suspend fun syncOpponent(game: Session, isSetup: Boolean) {
+        val turn = _state.value.turn
+        val phase = _state.value.phase
+        var consumed = false
+        fun pending() = !consumed && isActive(game) && _state.value.turn == turn && _state.value.phase == phase
         game.onlineGame?.sendUpdatedLocations(
             updatedLocations = engine.snapshot.value.locations,
-            onOpponentReady = { if (isActive(game)) engine.applyOpponentMove(it, isSetup) },
+            onOpponentReady = { move ->
+                if (pending()) {
+                    consumed = true
+                    if (!engine.applyOpponentMove(move, isSetup)) failExchange(game)
+                }
+            },
             timeoutMillis = game.timer.remainingSeconds * 1_000 + 2_000,
             onOpponentDisconnected = {
-                completeBattle(game, BattleResultEnum.WIN, EndOfGameType.DISCONNECTED)
+                if (pending()) {
+                    consumed = true
+                    completeBattle(game, BattleResultEnum.WIN, EndOfGameType.DISCONNECTED)
+                }
             },
         )
+    }
+
+    private fun failExchange(game: Session) {
+        if (!isActive(game)) return
+        game.timer.cancelTimer()
+        _state.update { it.copy(phase = BattleTurnPhase.SYNC_ERROR, timed = false) }
     }
 
     fun capitulate() {
@@ -256,5 +303,5 @@ class BattleTurnCoordinator @Inject constructor(
     }
 
     private fun isActive(game: Session): Boolean =
-        session === game && game.scope.isActive && _state.value.endReason == null
+        session === game && game.scope.isActive && _state.value.endReason == null && _state.value.phase != BattleTurnPhase.SYNC_ERROR
 }

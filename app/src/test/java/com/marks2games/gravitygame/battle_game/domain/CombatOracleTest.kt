@@ -64,6 +64,14 @@ class CombatOracleTest {
     }
 
     @Test
+    fun damageToSurvivorsExpiresBetweenEncounters() {
+        val firstFight = calculateBattle(battle(listOf(Cruiser(-1)), listOf(Cruiser(-2)), owner = first), first, second)
+        // The defender took five damage. Against a fresh neutral Cruiser the next encounter trades both ships.
+        assertMirrored(battle(firstFight.location.myShipList, listOf(Cruiser(-3))),
+            Players.NONE, emptyList(), emptyList())
+    }
+
+    @Test
     fun ghostSuppressesDestroyerAwayFromOwnedLocation() {
         // Ghost cancels both points of Destroyer firepower and deals ten uncontested hits.
         assertMirrored(battle(listOf(Destroyer(1)), listOf(Ghost(2))), second, emptyList(), listOf(2))
@@ -125,14 +133,13 @@ class CombatOracleTest {
     }
 
     @Test
-    fun observedMutualWarperDestructionAwardsLocalSideOnEitherClient() {
+    fun mutualWarperDestructionDrawsOnBothClients() {
         val board = battle(listOf(Warper(-1)), listOf(Warper(-2)))
         val forward = calculateBattle(board, first, second)
         val reverse = calculateBattle(board.copy(myShipList = board.enemyShipList, enemyShipList = board.myShipList),
             second, first)
-        // Each Warper spends 1 of 2 attack points. Both die, but target lookup precedes budget resolution.
-        assertEquals(first, forward.winner)
-        assertEquals(second, reverse.winner)
+        assertEquals(Players.NONE, forward.winner)
+        assertEquals(Players.NONE, reverse.winner)
         for (result in listOf(forward, reverse)) {
             assertTrue(result.location.myShipList.isEmpty())
             assertTrue(result.location.enemyShipList.isEmpty())

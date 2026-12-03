@@ -14,6 +14,7 @@ import io.sentry.Sentry
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
+import kotlin.time.Duration.Companion.milliseconds
 
 class BattleGameRepository(
     private val roomRef: DatabaseReference,
@@ -33,11 +34,18 @@ class BattleGameRepository(
             Players.NONE -> return
         }
 
-        val result = withTimeoutOrNull(timeoutMillis) {
+        val result = withTimeoutOrNull(timeoutMillis.milliseconds) {
             suspendCancellableCoroutine { continuation ->
                 val listener = object : ValueEventListener {
                     override fun onDataChange(snapshot: DataSnapshot) {
-                        val room = snapshot.getValue(Room::class.java) ?: return
+                        if (!continuation.isActive) return
+                        val room = try {
+                            requireNotNull(snapshot.getValue(Room::class.java))
+                        } catch (e: RuntimeException) {
+                            roomRef.removeEventListener(this)
+                            continuation.resumeWith(Result.failure(e))
+                            return
+                        }
                         val opponentLocations = when (player) {
                             Players.PLAYER1 -> room.player2LocationList
                             Players.PLAYER2 -> room.player1LocationList
@@ -45,7 +53,13 @@ class BattleGameRepository(
                         }
 
                         if (opponentLocations != null) {
-                            onOpponentReady(opponentLocations)
+                            try {
+                                onOpponentReady(opponentLocations)
+                            } catch (e: RuntimeException) {
+                                roomRef.removeEventListener(this)
+                                continuation.resumeWith(Result.failure(e))
+                                return
+                            }
                             when (player) {
                                 Players.PLAYER1 -> roomRef.child("player2LocationList")
                                     .setValue(null)
@@ -59,6 +73,7 @@ class BattleGameRepository(
                     }
 
                     override fun onCancelled(error: DatabaseError) {
+                        if (!continuation.isActive) return
                         Sentry.captureException(error.toException())
                         continuation.resumeWith(Result.failure(error.toException()))
                     }

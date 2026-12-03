@@ -27,11 +27,7 @@ class FleetIdentityRegressionTest {
         assertEquals(-41, local.snapshot.value.locations[1].myShipList.single().id)
         local.undoLastMove()
         val undone = local.snapshot.value
-        // Known issue: undo restores both fleets and the record, but leaves the destination loss budget.
-        assertEquals(3, undone.locations[1].myAcceptableLost)
-        assertEquals(original, undone.copy(locations = undone.locations.map {
-            if (it.id == 1) it.copy(myAcceptableLost = 1) else it
-        }))
+        assertEquals(original, undone)
 
         val receiver = BattleEngine()
         receiver.setMap(map.battlefield(), map.locationList)
@@ -67,21 +63,22 @@ class FleetIdentityRegressionTest {
     }
 
     @Test
-    fun rawMoveRequiresValidIndicesAndCallerValidation() {
+    fun invalidMovesLeaveSnapshotIntact() {
         val engine = BattleEngine()
         engine.setMap(map.battlefield(), map.locationList)
         engine.createArmy(p1, listOf(Cruiser(-1), Cruiser(-2), Warper(-3)))
-        assertThrows(IndexOutOfBoundsException::class.java) { engine.moveFleet(-1, 1, cruisers, 1) }
-        assertThrows(IndexOutOfBoundsException::class.java) { engine.moveFleet(0, 8, cruisers, 1) }
+        val initial = engine.snapshot.value
+        assertFalse(engine.moveFleet(-1, 1, cruisers, 1))
+        assertFalse(engine.moveFleet(0, 8, cruisers, 1))
+        assertEquals(initial, engine.snapshot.value)
         engine.markReachableLocations(0, p2)
         assertTrue(engine.isReachable(7))
         assertFalse(engine.canAddShip(ShipType.CRUISER, 0, 7, true, 0, p2))
         assertTrue(engine.canAddShip(ShipType.WARPER, 0, 7, true, 0, p2))
-        // Direct execution trusts the command-boundary checks.
-        engine.moveFleet(0, 7, cruisers, 1)
-        engine.moveFleet(7, 6, cruisers, 1)
-        assertEquals(listOf(-1), engine.snapshot.value.locations[7].myShipList.map { it.id })
-        assertTrue(engine.snapshot.value.locations[6].myShipList.isEmpty())
+        val before = engine.snapshot.value
+        assertFalse(engine.moveFleet(0, 7, cruisers, 1))
+        assertFalse(engine.moveFleet(7, 6, cruisers, 1))
+        assertEquals(before, engine.snapshot.value)
     }
 
     @Test
@@ -99,10 +96,9 @@ class FleetIdentityRegressionTest {
     @Test
     fun maximumFleetRedistributionReplaysAndPreservesIdsForBothRoles() {
         for (role in listOf(p1, p2)) for (count in listOf(7, 11)) {
-            val seed = (0..100).first { candidate ->
-                redistributed(role, count, candidate).all { it.myShipList.size <= 6 }
-            }
+            val seed = 41
             val board = redistributed(role, count, seed)
+            assertTrue(board.all { it.myShipList.size <= 6 })
             assertEquals(board, redistributed(role, count, seed))
             val fleet = board.flatMap { node ->
                 node.myShipList.onEach { ship ->
@@ -115,7 +111,7 @@ class FleetIdentityRegressionTest {
     }
 
     @Test
-    fun observedRedistributionUsesRemoteOccupancyAndOverfillsLocalDestination() {
+    fun redistributionUsesProjectedFriendlyOccupancy() {
         val board = map.locationList.map { node ->
             when (node.id) {
                 0 -> node.copy(myShipList = List(7) { Cruiser(-it - 1, ShipMovement(0, 0)) })
@@ -131,7 +127,8 @@ class FleetIdentityRegressionTest {
         }
         engine.distributeStartingFleet(p1, chooseFirst)
         val result = engine.snapshot.value.locations
-        assertEquals(11, result[1].myShipList.size)
+        assertEquals(5, result[1].myShipList.size)
+        assertEquals(6, result[0].myShipList.size)
         assertEquals(board.flatMap { it.myShipList }.map { it.id }.sorted(),
             result.flatMap { it.myShipList }.map { it.id }.sorted())
         assertTrue(result[2].myShipList.isEmpty())

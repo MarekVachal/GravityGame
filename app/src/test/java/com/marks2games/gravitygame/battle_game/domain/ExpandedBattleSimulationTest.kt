@@ -41,7 +41,7 @@ class ExpandedBattleSimulationTest {
         val failures = mutableListOf<Int>()
         try {
             out.bufferedWriter().use { writer ->
-                writer.appendLine("seed,map,fixture,swapped,p1Difficulty,p2Difficulty,p1Fleet,p2Fleet,p1Positions,p2Positions,termination,turns,actions,p1Casualties,p2Casualties,finalBoard,violation,elapsedMs")
+                writer.appendLine("seed,map,fixture,swapped,p1Difficulty,p2Difficulty,p1Fleet,p2Fleet,p1Positions,p2Positions,termination,turns,actions,p1Casualties,p2Casualties,finalBoard,violation,idSubstitutions,elapsedMs")
                 repeat(count) { index ->
                     val seed = seed0 + index
                     val (d1, d2) = pairings[Math.floorMod(seed, pairings.size)]
@@ -75,7 +75,7 @@ class ExpandedBattleSimulationTest {
                         p1Positions.joinToString("|"), p2Positions.joinToString("|"),
                         result.termination, result.turns, result.actions,
                         result.firstCasualties, result.secondCasualties, quote(result.finalBoard),
-                        quote(result.violation), (System.nanoTime() - start) / 1_000_000,
+                        quote(result.violation), result.idSubstitutions, (System.nanoTime() - start) / 1_000_000,
                     ).joinToString(","))
                     writer.flush()
                     if (result.violation.isNotEmpty()) failures += seed

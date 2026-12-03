@@ -101,6 +101,20 @@ fun BattleMapScreen(
         battleModel.runBattle(selectArmyUiState, timerModel.turnTimer)
     }
 
+    LaunchedEffect(turnState.deploymentRejections) {
+        if (turnState.deploymentRejections > 0) {
+            Toast.makeText(context, R.string.battleDeploymentRejected, Toast.LENGTH_LONG).show()
+        }
+    }
+    if (turnState.phase == BattleTurnPhase.SYNC_ERROR) {
+        AlertDialog(
+            onDismissRequest = endOfGame,
+            text = { Text(stringResource(R.string.battleInvalidDeployment)) },
+            confirmButton = { TextButton(onClick = endOfGame) { Text(stringResource(R.string.exit)) } },
+        )
+        return
+    }
+
     if (awaitingSave) {
         AlertDialog(
             onDismissRequest = {},
@@ -283,17 +297,7 @@ fun BattleMapScreen(
                 ConsoleNextTurnButton(
                     text = stringResource(R.string.nextTurn),
                     modifier = Modifier.align(Alignment.BottomEnd),
-                    onClick = {
-                        when {
-                            turnState.phase == BattleTurnPhase.SETUP -> Unit
-                            battleModel.hasExceededBaseLimit() -> Toast.makeText(
-                                context,
-                                R.string.manyShipsOnBaseLocation,
-                                Toast.LENGTH_SHORT,
-                            ).show()
-                            else -> battleModel.finishTurn()
-                        }
-                    },
+                    onClick = battleModel::finishTurn,
                 )
             }
         }

@@ -103,7 +103,7 @@ class BattleViewModel @Inject constructor(
         )
     }
 
-    fun hasExceededBaseLimit(): Boolean = engine.hasExceededBaseLimit(getPlayer())
+    fun isBase(position: Int?): Boolean = engine.isBase(position)
 
     fun finishTurn() = turnCoordinator.requestTurn()
 
@@ -462,7 +462,7 @@ class BattleViewModel @Inject constructor(
         val state = movementUiState.value
         val start = state.startPosition ?: return
         val destination = state.endPosition ?: return
-        engine.moveFleet(
+        turnCoordinator.moveFleet(
             start = start,
             destination = destination,
             fleet = mapOf(
@@ -478,11 +478,11 @@ class BattleViewModel @Inject constructor(
     }
 
     fun undoAttack() {
-        if (turnState.value.phase == BattleTurnPhase.READY) engine.undoLastMove()
+        turnCoordinator.undoLastMove()
     }
 
     private fun changeAcceptableLost(position: Int) {
-        engine.setAcceptableLoss(position, movementUiState.value.acceptableLost.toInt())
+        turnCoordinator.setAcceptableLoss(position, movementUiState.value.acceptableLost.toInt())
     }
 
     fun changeValueAcceptableLost(value: Float) {

@@ -108,3 +108,21 @@ Review the reproduced simultaneous-Warper asymmetry and the open engine migratio
 Added independent combat and mirrored-perspective fixtures, deterministic starting-fleet redistribution tests, scored ship-ID and settlement checks, and virtual-time timer and coordinator tests. The expanded simulation remains opt-in. The production change is limited to a defaulted Random argument for opening deployment. Phase 1B's historical results and the Phase 1 manual acceptance checks remain recorded above.
 
 The mirrored Warper result and local capacity overflow are reproduced and prioritized for review. The phase report lists execution results, coverage comparisons and the complete file inventory. [Phase 1C report](../testing/BATTLE_PHASE_1C_REPORT.md) · [Defect register](../testing/BATTLE_DEFECT_REGISTER.md)
+
+## Integration of approved master battle corrections
+
+Feature parent `ea600c5` and incoming master `b4f2b14` share the earlier Phase 1B/1C fixtures. The existing merge was started with `--no-ff --no-commit`.
+
+| Overlap | Integration decision |
+|---|---|
+| app/build.gradle.kts | Retain the feature branch's shared dependency, inherited Compose compiler plugin and optional signing properties. Use the corrected simulation properties, separate exact/type-count outputs and opt-in coverage. The app has one coroutines-test dependency and the catalog has one matching entry. |
+| BattleEngine.kt | Keep the seeded randomness seam and the approved mutual-elimination draw. Use master's atomic submission, capacity validation, immutable base budgets, undo and exact deployment reconstruction. Remove the duplicate Random import introduced by the automatic merge. |
+| BattleRulesRegressionTest.kt, CombatOracleTest.kt | Keep the corrected mutual-destruction expectations and independent volley, perspective and damage-lifetime oracles. Historical observations remain in the Phase 1 reports. |
+| FleetIdentityRegressionTest.kt, CoordinatorTerminalRegressionTest.kt | Keep the corrected budget and ordered-identity assertions, rejected-command checks, opening retry and terminal exchange tests. |
+| HeadlessBattleTest.kt, ExpandedBattleSimulationTest.kt | Keep both seed schedules, the expanded watchdog, exact and comparison adapters, casualty counts and ID-substitution reporting. |
+
+The incoming merge had also staged 818 generated files under `desktopApp/build/` and `shared/build/`, including the packaged runtime and compiler caches. Both paths are ignored by the desktop branch. They were removed from the merge index while preserving local artifacts and the module sources.
+
+Other incoming Android files include BattleGameRepository.kt, MovementRecord.kt, CalculateBattle.kt, ToSimplifiedMove.kt, AiMovement.kt, BattleTurnCoordinator.kt, ArmyDialog.kt, BattleMapScreen.kt, BattleViewModel.kt, LocationInfoDialog.kt and values/strings.xml. BattleCommandRegressionTest.kt supplies the new command fixtures and BattleTurnCoordinatorTest.kt adapts the existing mock. The shared GameType enum and parser remain in commonMain. The Android app and desktop launcher consume the same declaration. Root module configuration, desktop packaging and the original Phase 1 reports remain available.
+
+The opening fleet may exceed its base's normal capacity before the first turn is submitted. The coordinator tries redistribution at submission, including timer submission. Failure preserves the editable deployment. Both original base IDs enforce a loss budget of six on both sides. BattleCommandRegressionTest exercises those rules from both player roles. CoordinatorTerminalRegressionTest covers rejection and a successful retry.

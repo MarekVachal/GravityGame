@@ -137,7 +137,7 @@ class BattleRulesRegressionTest {
     }
 
     @Test
-    fun characterizesLocalWinWhenBothWarpersDieWithFirepowerLeft() {
+    fun mutualWarperEliminationDrawsDespiteExcessFirepower() {
         val result = calculateBattle(
             Location(1, emptyList(), listOf(Warper(0)), listOf(Warper(0))), p1, p2,
         )
@@ -145,8 +145,7 @@ class BattleRulesRegressionTest {
         assertTrue(result.location.enemyShipList.isEmpty())
         assertEquals(1, result.myLosses[ShipType.WARPER])
         assertEquals(1, result.enemyLosses[ShipType.WARPER])
-        // Existing early return favors the local side before checking both loss budgets.
-        assertEquals(p1, result.winner)
+        assertEquals(Players.NONE, result.winner)
     }
 
     @Test

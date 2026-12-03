@@ -7,6 +7,7 @@ data class FleetMove(
     val destination: Int,
     val ships: List<Ship>,
     val originFleetBeforeMove: List<Ship>,
+    val previousLoss: Int? = 1,
 )
 
 data class MovementRecord(

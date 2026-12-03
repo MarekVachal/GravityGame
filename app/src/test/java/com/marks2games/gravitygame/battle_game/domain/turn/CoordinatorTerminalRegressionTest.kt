@@ -147,6 +147,60 @@ class CoordinatorTerminalRegressionTest {
     }
 
     @Test
+    fun failedOpeningKeepsUndoAndAllowsASecondAttempt() = runTest {
+        val f = Fixture()
+        val field = Battlefield(0, 3, 2, 6)
+        val nodes = listOf(
+            com.marks2games.gravitygame.battle_game.data.model.Location(0, listOf(1)),
+            com.marks2games.gravitygame.battle_game.data.model.Location(1, listOf(0, 2)),
+            com.marks2games.gravitygame.battle_game.data.model.Location(2, listOf(1, 3)),
+            com.marks2games.gravitygame.battle_game.data.model.Location(3, listOf(2)),
+        )
+        f.engine.setMap(field, nodes)
+        f.engine.createArmy(f.p1, List(4) { Cruiser(it) } + com.marks2games.gravitygame.core.data.model.Warper(9))
+        val ships = mapOf(ShipType.CRUISER to 1)
+        assertFalse(f.coordinator.moveFleet(0, 1, ships, 1))
+        backgroundScope.launch { f.coordinator.runBattle(f.clock, 80, this@runTest) {} }
+        runCurrent()
+        f.players.updatePlayer(f.p2, f.p1)
+        assertFalse(f.coordinator.moveFleet(0, 1, ships, 1))
+        f.players.updatePlayer(f.p1, f.p2)
+        assertTrue(f.coordinator.moveFleet(0, 1, ships, 1))
+        val before = f.engine.snapshot.value
+        f.coordinator.requestTurn()
+        runCurrent()
+        assertEquals(BattleTurnPhase.READY, f.coordinator.state.value.phase)
+        assertEquals(0, f.coordinator.state.value.turn)
+        assertEquals(before, f.engine.snapshot.value)
+        assertTrue(f.coordinator.moveFleet(0, 2, mapOf(ShipType.WARPER to 1), 1))
+        f.coordinator.requestTurn()
+        runCurrent()
+        assertTrue(f.engine.snapshot.value.locations.all { it.myShipList.size <= field.shipLimitOnPosition })
+        coVerify(exactly = 2) { f.network.sendUpdatedLocations(any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun malformedTurnStopsCombatAndSettlement() = runTest {
+        val f = Fixture()
+        var exchanges = 0
+        coEvery { f.network.sendUpdatedLocations(any(), any(), any(), any()) } coAnswers {
+            if (++exchanges == 2) {
+                val reply = arg<(com.marks2games.gravitygame.battle_game.data.model.realtime_database.SimplifiedMove) -> Unit>(1)
+                reply(com.marks2games.gravitygame.battle_game.data.model.realtime_database.SimplifiedMove())
+            }
+        }
+        backgroundScope.launch { f.coordinator.runBattle(f.clock, 80, this@runTest) {} }
+        runCurrent()
+        f.coordinator.requestTurn()
+        runCurrent()
+        assertEquals(BattleTurnPhase.SYNC_ERROR, f.coordinator.state.value.phase)
+        assertFalse(f.coordinator.setAcceptableLoss(1, 3))
+        f.remoteCapitulation.captured()
+        coVerify(exactly = 0) { f.history.save(any(), any()) }
+        coVerify(exactly = 0) { f.scored.settle(any(), any(), any()) }
+    }
+
+    @Test
     fun scoredSettlementUsesExactDestroyedPersistentId() = runTest {
         val f = Fixture().apply { scoredBattle() }
         backgroundScope.launch { f.coordinator.runBattle(f.clock, 80, this@runTest) {} }

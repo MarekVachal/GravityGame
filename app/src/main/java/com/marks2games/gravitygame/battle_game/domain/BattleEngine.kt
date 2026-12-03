@@ -16,13 +16,15 @@ import com.marks2games.gravitygame.core.data.model.Ghost
 import com.marks2games.gravitygame.core.data.model.Ship
 import com.marks2games.gravitygame.core.data.model.Warper
 import com.marks2games.gravitygame.core.data.model.enum_class.ShipType
-import com.marks2games.gravitygame.core.data.model.enum_class.toShipType
 import dagger.hilt.android.scopes.ViewModelScoped
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import javax.inject.Inject
 import kotlin.random.Random
+import javax.inject.Inject
+
+// Both Android loss selectors offer the six integer thresholds 1 through 6.
+val battleLossRange = 1..6
 
 data class Battlefield(
     val player1Base: Int,
@@ -30,16 +32,23 @@ data class Battlefield(
     val shipLimitOnPosition: Int,
     val shipLimitOnMap: Int,
 ) {
+    fun isBase(position: Int?) = position == player1Base || position == player2Base
+
     fun baseOf(player: Players): Int = if (player == Players.PLAYER1) player1Base else player2Base
 }
 
 data class BattleLosses(val player: Int, val opponent: Int)
+
+internal fun List<Ship>.selectMovable(type: ShipType, count: Int): List<Ship> =
+    filter { it.type == type && !it.hasMoved }.take(count)
 
 @ViewModelScoped
 class BattleEngine @Inject constructor() {
     private val _snapshot = MutableStateFlow(BattleSnapshot())
     val snapshot = _snapshot.asStateFlow()
     private lateinit var battlefield: Battlefield
+    private var localPlayer = Players.PLAYER1
+    private val opponent get() = if (localPlayer == Players.PLAYER1) Players.PLAYER2 else Players.PLAYER1
     private val locations: List<Location> get() = _snapshot.value.locations
     private val record: MovementRecord get() = _snapshot.value.movementRecord
 
@@ -53,6 +62,8 @@ class BattleEngine @Inject constructor() {
             }
             location.copy(
                 owner = owner,
+                myAcceptableLost = budget(location.id, location.myAcceptableLost),
+                enemyAcceptableLost = budget(location.id, location.enemyAcceptableLost),
                 connections = location.getConnectionsList().toList(),
                 myShipList = location.myShipList.toList(),
                 enemyShipList = location.enemyShipList.toList(),
@@ -76,6 +87,7 @@ class BattleEngine @Inject constructor() {
 
     fun createArmy(player: Players, ships: List<Ship>) {
         val base = battlefield.baseOf(player)
+        localPlayer = player
         val fleet = ships.map { it.withMovement(currentPosition = base, startingPosition = base) }
         publish(locations.map { location ->
             location.copy(
@@ -94,50 +106,77 @@ class BattleEngine @Inject constructor() {
         updateLocation(base) { it.copy(enemyShipList = ships) }
     }
 
-    fun applyOpponentMove(move: SimplifiedMove, isSetup: Boolean) {
-        val updated = locations.toMutableList()
+    internal fun applyOpponentMove(move: SimplifiedMove, isSetup: Boolean): Boolean =
+        applyDeployment(move, isSetup, local = false)
+
+    // The wire represents a complete ordered deployment, so validate the final occupancy
+    // before publishing. Sequential application would reject legal crossings at full nodes.
+    internal fun applyDeployment(move: SimplifiedMove, isSetup: Boolean, local: Boolean, recordAiMoves: Boolean = false): Boolean {
+        val role = if (local) localPlayer else opponent
+        val hostile = if (local) opponent else localPlayer
+        val existing = locations.flatMap { node ->
+            (if (local) node.myShipList else node.enemyShipList).map { it.id to (node.id to it) }
+        }.toMap()
+        val orders = move.simplifiedShipList
+        val ids = orders.map { it.id }.toSet()
+        if (ids.size != orders.size || orders.size > battlefield.shipLimitOnMap) return false
         if (isSetup) {
-            move.simplifiedShipList.forEach { ship ->
-                val position = ship.startingPosition ?: return@forEach
-                val location = updated.getOrNull(position) ?: return@forEach
-                val createdShip = when (ship.shipType.toShipType()) {
-                    ShipType.CRUISER -> Cruiser(ship.id)
-                    ShipType.DESTROYER -> Destroyer(ship.id)
-                    ShipType.GHOST -> Ghost(ship.id)
-                    ShipType.WARPER -> Warper(ship.id)
-                    null -> return@forEach
-                }.withMovement(currentPosition = ship.currentPosition, startingPosition = position)
-                updated[position] = location.copy(enemyShipList = location.enemyShipList + createdShip)
+            if (existing.isNotEmpty() || orders.isEmpty()) return false
+        } else if (ids != existing.keys) return false
+
+        val losses = move.acceptableLost.associate { it.locationId to it.lostValue }
+        if (losses.size != move.acceptableLost.size || losses.any { (id, value) ->
+                id !in locations.indices || value !in battleLossRange
+            } || (!isSetup && losses.size != locations.size)) return false
+        val fleets = List(locations.size) { mutableListOf<Ship>() }
+        for (order in orders) {
+            val start = order.startingPosition ?: return false
+            val end = order.currentPosition ?: return false
+            if (start !in locations.indices || end !in locations.indices) return false
+            val type = ShipType.entries.find { it.name == order.shipType } ?: return false
+            val ship = if (isSetup) {
+                if (start != battlefield.baseOf(role) || end != start) return false
+                when (type) {
+                    ShipType.CRUISER -> Cruiser(order.id)
+                    ShipType.DESTROYER -> Destroyer(order.id)
+                    ShipType.GHOST -> Ghost(order.id)
+                    ShipType.WARPER -> Warper(order.id)
+                }
+            } else {
+                val (position, member) = existing.getValue(order.id)
+                if (position != start || member.type != type ||
+                    (start != end && !legalRoute(start, end, type, hostile))) return false
+                member
             }
-        } else {
-            move.acceptableLost.forEach { loss ->
-                val location = updated.getOrNull(loss.locationId) ?: return@forEach
-                updated[loss.locationId] = location.copy(enemyAcceptableLost = loss.lostValue)
-            }
-            move.simplifiedShipList.forEach { ship ->
-                val start = ship.startingPosition ?: return@forEach
-                val destination = ship.currentPosition ?: return@forEach
-                val origin = updated.getOrNull(start) ?: return@forEach
-                if (updated.getOrNull(destination) == null) return@forEach
-                val movingShip = origin.enemyShipList.find { it.id == ship.id } ?: return@forEach
-                updated[start] = origin.copy(enemyShipList = origin.enemyShipList - movingShip)
-                val target = updated[destination]
-                val moved = movingShip.withMovement(currentPosition = destination, startingPosition = destination)
-                updated[destination] = target.copy(enemyShipList = target.enemyShipList + moved)
-            }
+            fleets[end].add(ship.withMovement(currentPosition = end,
+                startingPosition = if (recordAiMoves) start else end, hasMoved = recordAiMoves && start != end))
         }
-        publish(updated)
+        if (!isSetup && fleets.any { it.size > battlefield.shipLimitOnPosition }) return false
+        val movement = if (recordAiMoves) record.copy(enemyRecord = fleets.flatten().filter { it.hasMoved }) else record
+        publish(locations.map { node ->
+            if (local) node.copy(myShipList = fleets[node.id],
+                myAcceptableLost = budget(node.id, losses[node.id] ?: node.myAcceptableLost))
+            else node.copy(enemyShipList = fleets[node.id],
+                enemyAcceptableLost = budget(node.id, losses[node.id] ?: node.enemyAcceptableLost))
+        }, movement)
+        return true
     }
 
+    private fun budget(position: Int, requested: Int) =
+        if (battlefield.isBase(position)) battleLossRange.last else requested
+
+    fun isBase(position: Int?) = battlefield.isBase(position)
+
     fun canStartMove(position: Int): Boolean =
-        locations[position].myShipList.any { it.currentPosition == position && !it.hasMoved }
+        locations.getOrNull(position)?.myShipList?.any { it.currentPosition == position && !it.hasMoved } == true
 
     fun hasWarper(position: Int): Boolean =
-        locations[position].myShipList.any { it.type == ShipType.WARPER && it.currentPosition == position }
+        locations.getOrNull(position)?.myShipList?.any { it.type == ShipType.WARPER && !it.hasMoved && it.currentPosition == position } == true
 
-    fun isReachable(position: Int): Boolean = locations[position].accessible
+    fun isReachable(position: Int): Boolean = locations.getOrNull(position)?.accessible == true
 
     fun markReachableLocations(start: Int, opponent: Players) {
+        if (start !in locations.indices) return
         val destinations = if (hasWarper(start)) {
             locations.indices.filter { it != start }
         } else {
@@ -162,10 +201,10 @@ class BattleEngine @Inject constructor() {
         shipsAlreadySelected: Int,
         opponent: Players,
     ): Boolean {
-        if (destination == null) return false
-        if (isWarperPresent && shipType != ShipType.WARPER &&
-            (start == null || !canTravelBetween(start, destination, opponent))
-        ) return false
+        if (start == null || destination == null || start !in locations.indices || destination !in locations.indices ||
+            start == destination || shipsAlreadySelected < 0) return false
+        if (shipType == ShipType.WARPER && !isWarperPresent) return false
+        if (!legalRoute(start, destination, shipType, opponent)) return false
         return locations[destination].myShipList.size + shipsAlreadySelected < battlefield.shipLimitOnPosition
     }
 
@@ -174,13 +213,23 @@ class BattleEngine @Inject constructor() {
             (locations[start].owner != opponent || locations[destination].owner != opponent)
     }
 
-    fun moveFleet(start: Int, destination: Int, fleet: Map<ShipType, Int>, acceptableLoss: Int) {
-        if (start == destination) return
-        val origin = locations[start]
-        val target = locations[destination]
-        val selected = fleet.flatMap { (type, count) ->
-            origin.myShipList.filter { it.type == type && !it.hasMoved }.take(count)
+    private fun legalRoute(start: Int, end: Int, type: ShipType, hostile: Players) =
+        type == ShipType.WARPER || canTravelBetween(start, end, hostile)
+
+    internal fun moveFleet(start: Int, destination: Int, fleet: Map<ShipType, Int>, acceptableLoss: Int): Boolean {
+        val origin = locations.getOrNull(start) ?: return false
+        val target = locations.getOrNull(destination) ?: return false
+        if (start == destination || acceptableLoss !in battleLossRange) return false
+        val selected = mutableListOf<Ship>()
+        for ((type, count) in fleet) {
+            if (count < 0) return false
+            if (count == 0) continue
+            if (!legalRoute(start, destination, type, opponent)) return false
+            val members = origin.myShipList.selectMovable(type, count)
+            if (members.size != count) return false
+            selected.addAll(members)
         }
+        if (selected.isEmpty() || target.myShipList.size + selected.size > battlefield.shipLimitOnPosition) return false
         val moved = selected.map {
             it.withMovement(currentPosition = destination, startingPosition = start, hasMoved = true)
         }
@@ -188,19 +237,23 @@ class BattleEngine @Inject constructor() {
         updated[start] = origin.copy(myShipList = origin.myShipList - selected.toSet())
         updated[destination] = target.copy(
             myShipList = target.myShipList + moved,
-            myAcceptableLost = acceptableLoss,
+            myAcceptableLost = budget(destination, acceptableLoss),
         )
-        val nextRecord = if (selected.isEmpty()) {
-            record
-        } else {
-            val move = FleetMove(start, destination, selected, origin.myShipList)
-            record.copy(movementRecordOfTurn = record.movementRecordOfTurn + move)
-        }
-        publish(updated, nextRecord)
+        val move = FleetMove(start, destination, selected, origin.myShipList, target.myAcceptableLost)
+        publish(updated, record.copy(movementRecordOfTurn = record.movementRecordOfTurn + move))
+        return true
     }
 
-    fun setAcceptableLoss(position: Int, acceptableLoss: Int) {
-        updateLocation(position) { it.copy(myAcceptableLost = acceptableLoss) }
+    internal fun setAcceptableLoss(position: Int, acceptableLoss: Int): Boolean {
+        if (position !in locations.indices || acceptableLoss !in battleLossRange || battlefield.isBase(position)) return false
+        if (locations[position].myAcceptableLost == acceptableLoss) return true
+        val updated = locations.toMutableList()
+        updated[position] = updated[position].copy(myAcceptableLost = acceptableLoss)
+        // A later explicit edit supersedes every outstanding movement edit on this node.
+        publish(updated, record.copy(movementRecordOfTurn = record.movementRecordOfTurn.map {
+            if (it.destination == position) it.copy(previousLoss = null) else it
+        }))
+        return true
     }
 
     fun undoLastMove() {
@@ -211,8 +264,17 @@ class BattleEngine @Inject constructor() {
         val target = updated[last.destination]
         val ids = last.ships.mapTo(mutableSetOf()) { it.id }
         updated[last.start] = start.copy(myShipList = last.originFleetBeforeMove)
-        updated[last.destination] = target.copy(myShipList = target.myShipList.filterNot { it.id in ids })
+        updated[last.destination] = target.copy(
+            myShipList = target.myShipList.filterNot { it.id in ids },
+            myAcceptableLost = budget(last.destination, last.previousLoss ?: target.myAcceptableLost),
+        )
         publish(updated, record.copy(movementRecordOfTurn = moves.dropLast(1)))
+    }
+
+    fun beginPlanning() {
+        publish(locations.map { node ->
+            node.copy(myShipList = node.myShipList.map { it.withMovement(startingPosition = node.id) })
+        })
     }
 
     fun clearEnemyRecord() {
@@ -232,37 +294,41 @@ class BattleEngine @Inject constructor() {
     fun hasExceededBaseLimit(player: Players): Boolean =
         locations[battlefield.baseOf(player)].hasExceededShipLimit(battlefield.shipLimitOnPosition)
 
-    fun distributeStartingFleet(player: Players, random: Random = Random.Default) {
-        if (!hasExceededBaseLimit(player)) return
-
+    fun distributeStartingFleet(player: Players, random: Random = Random.Default): Boolean {
+        if (player != localPlayer) return false
         val baseId = battlefield.baseOf(player)
+        val limit = battlefield.shipLimitOnPosition
+        if (locations.any { it.id != baseId && it.myShipList.size > limit }) return false
+        val base = locations[baseId]
+        val excess = base.myShipList.size - limit
+        if (excess <= 0) return true
         val updated = locations.toMutableList()
-        val ships = updated[baseId].myShipList.shuffled(random)
-        for (ship in ships) {
-            val base = updated[baseId]
-            val destinations = base.getConnectionsList()
-                .filter { updated[it].enemyShipList.size < battlefield.shipLimitOnPosition }
-                .toMutableList()
-            if (base.canAddMoreShips(battlefield.shipLimitOnPosition)) destinations.add(baseId)
-
-            val destination = destinations.random(random)
-            updated[baseId] = base.copy(myShipList = base.myShipList - ship)
+        val ships = base.myShipList.filterNot { it.hasMoved }.shuffled(random)
+        if (ships.size < excess) return false
+        for (ship in ships.take(excess)) {
+            val destination = base.getConnectionsList().filter {
+                updated[it].myShipList.size < limit && legalRoute(baseId, it, ship.type, opponent)
+            }.randomOrNull(random) ?: return false
+            val origin = updated[baseId]
             val target = updated[destination]
-            updated[destination] = target.copy(myShipList = target.myShipList + ship.withMovement(currentPosition = destination))
+            updated[baseId] = origin.copy(myShipList = origin.myShipList - ship)
+            updated[destination] = target.copy(myShipList = target.myShipList +
+                ship.withMovement(currentPosition = destination, startingPosition = baseId, hasMoved = true))
         }
         publish(updated)
+        return true
     }
 
-    suspend fun playAiTurn(player: Players, opponent: Players, difficulty: AiDifficulty) {
+    suspend fun playAiTurn(player: Players, opponent: Players, difficulty: AiDifficulty,
+        stillActive: () -> Boolean = { true }): Boolean {
+        if (player != localPlayer || opponent != this.opponent) return false
         val updated = AiMovement().planTurn(locations, battlefield, player, opponent, difficulty)
-        val enemyMoves = updated.flatMap { location ->
-            location.enemyShipList.filter { it.startingPosition != it.currentPosition }
-        }
-        publish(updated, record.copy(enemyRecord = enemyMoves))
+        if (!stillActive()) return false
+        return applyDeployment(updated.opponentDeployment(), isSetup = false, local = false, recordAiMoves = true)
     }
 
     fun resetEnemyAcceptableLoss() {
-        publish(locations.map { it.copy(enemyAcceptableLost = 1) })
+        publish(locations.map { it.copy(enemyAcceptableLost = budget(it.id, 1)) })
     }
 
     fun conductBattles(player: Players, opponent: Players): BattleLosses {
@@ -308,14 +374,13 @@ class BattleEngine @Inject constructor() {
 
         val playerBaseCaptured = locations[battlefield.baseOf(player)].owner == opponent
         val opponentBaseCaptured = locations[battlefield.baseOf(opponent)].owner == player
-        val playerFleetDestroyed = locations.all { it.myShipList.isEmpty() }
-        val opponentFleetDestroyed = locations.all { it.enemyShipList.isEmpty() }
         return when {
             playerBaseCaptured && opponentBaseCaptured -> BattleResultEnum.DRAW
-            !playerBaseCaptured && !opponentBaseCaptured && playerFleetDestroyed && opponentFleetDestroyed ->
-                BattleResultEnum.DRAW
-            playerBaseCaptured || playerFleetDestroyed -> BattleResultEnum.LOSE
-            opponentBaseCaptured || opponentFleetDestroyed -> BattleResultEnum.WIN
+            !playerBaseCaptured && !opponentBaseCaptured && locations.all {
+                it.myShipList.isEmpty() && it.enemyShipList.isEmpty()
+            } -> BattleResultEnum.DRAW
+            playerBaseCaptured || locations.all { it.myShipList.isEmpty() } -> BattleResultEnum.LOSE
+            opponentBaseCaptured || locations.all { it.enemyShipList.isEmpty() } -> BattleResultEnum.WIN
             else -> null
         }
     }
