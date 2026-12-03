@@ -14,106 +14,62 @@ data class BattleResolution(
 )
 
 fun calculateBattle(location: Location, player: Players, opponent: Players): BattleResolution {
-    val myFleet = location.myShipList.toMutableList()
-    val enemyFleet = location.enemyShipList.toMutableList()
-    val myLostShips = ShipType.entries.associateWith { 0 }.toMutableMap()
-    val enemyLostShips = ShipType.entries.associateWith { 0 }.toMutableMap()
+    val mine = EncounterFleet(location.myShipList)
+    val theirs = EncounterFleet(location.enemyShipList)
+    val winner = resolveEncounter(mine, theirs, location, player, opponent)
+    return BattleResolution(winner, location.copy(myShipList = mine.ships, enemyShipList = theirs.ships),
+        mine.losses, theirs.losses)
+}
 
-    fun result(winner: Players) = BattleResolution(
-        winner = winner,
-        location = location.copy(myShipList = myFleet.toList(), enemyShipList = enemyFleet.toList()),
-        myLosses = myLostShips.toMap(),
-        enemyLosses = enemyLostShips.toMap(),
-    )
+private fun resolveEncounter(
+    mine: EncounterFleet, theirs: EncounterFleet, location: Location, player: Players, opponent: Players,
+): Players {
+    while (mine.ships.isNotEmpty() && theirs.ships.isNotEmpty()) {
+        val myFirepower = calcFirepower(mine.ships, theirs.ships, location, player)
+        val enemyFirepower = calcFirepower(theirs.ships, mine.ships, location, opponent)
+        if (myFirepower == 0 && enemyFirepower == 0) return Players.NONE
+        theirs.receive(myFirepower)
+        mine.receive(enemyFirepower)
+        if (mine.ships.isEmpty() || theirs.ships.isEmpty()) break
+        val myLimitReached = mine.lost >= location.myAcceptableLost
+        val enemyLimitReached = theirs.lost >= location.enemyAcceptableLost
+        if (myLimitReached && enemyLimitReached) return Players.NONE
+        if (enemyLimitReached) return player
+        if (myLimitReached) return opponent
+    }
+    return when {
+        mine.ships.isNotEmpty() -> player
+        theirs.ships.isNotEmpty() -> opponent
+        else -> Players.NONE
+    }
+}
 
-    var myTargetHp = 0
-    var enemyTargetHp = 0
-    var myTarget: ShipType? = null
-    var enemyTarget: ShipType? = null
-    var myFirepower = 0
-    var enemyFirepower = 0
-    var myLostCount = 0
-    var enemyLostCount = 0
-    var myWin = false
-    var enemyWin = false
-    var isTurnFinished = true
+private class EncounterFleet(initial: List<Ship>) {
+    val ships = initial.toMutableList()
+    val losses = ShipType.entries.associateWith { 0 }.toMutableMap()
+    var lost = 0
+        private set
+    private var target: ShipType? = null
+    private var remainingHp = 0
 
-    while (!myWin && !enemyWin) {
-        if (isTurnFinished) {
-            myFirepower = calcFirepower(
-                myShipList = myFleet,
-                enemyShipList = enemyFleet,
-                location = location,
-                player = player
-            )
-            enemyFirepower = calcFirepower(
-                myShipList = enemyFleet,
-                enemyShipList = myFleet,
-                location = location,
-                player = opponent
-            )
-        }
-
-        if (myFirepower == 0 && enemyFirepower == 0) {
-            return result(Players.NONE)
-        }
-
-        if (myTarget == null) {
-            myTarget = getPriorityUnit(enemyFleet) ?: return result(player)
-            myTargetHp = mapOfShips[myTarget]?.hp ?: 0
-        }
-
-        if (enemyTarget == null) {
-            enemyTarget = getPriorityUnit(myFleet) ?: return result(opponent)
-            enemyTargetHp = mapOfShips[enemyTarget]?.hp ?: 0
-        }
-
-        if (myFirepower != 0) {
-            val damageToMyTarget = minOf(myFirepower, myTargetHp)
-            myTargetHp -= damageToMyTarget
-            myFirepower -= damageToMyTarget
-
-            if (myTargetHp == 0) {
-                killUnit(enemyFleet, myTarget)
-                enemyLostShips[myTarget] = enemyLostShips.getOrDefault(myTarget, 0) + 1
-                myTarget = null
-
-                enemyLostCount++
+    fun receive(firepower: Int) {
+        var damage = firepower
+        while (damage > 0) {
+            val type = target ?: getPriorityUnit(ships)?.also {
+                target = it
+                remainingHp = mapOfShips.getValue(it).hp
+            } ?: return
+            val hit = minOf(damage, remainingHp)
+            remainingHp -= hit
+            damage -= hit
+            if (remainingHp == 0) {
+                killUnit(ships, type)
+                losses[type] = losses.getValue(type) + 1
+                lost++
+                target = null
             }
         }
-
-        if(enemyFirepower != 0) {
-            val damageToEnemyTarget = minOf(enemyFirepower, enemyTargetHp)
-            enemyTargetHp -= damageToEnemyTarget
-            enemyFirepower -= damageToEnemyTarget
-
-            if (enemyTargetHp == 0) {
-                killUnit(myFleet, enemyTarget)
-                myLostShips[enemyTarget] = myLostShips.getOrDefault(enemyTarget, 0) + 1
-                enemyTarget = null
-
-                myLostCount++
-            }
-        }
-
-        isTurnFinished = myFirepower == 0 && enemyFirepower == 0
-
-        if (isTurnFinished) {
-            myWin = enemyLostCount >=
-                    location.enemyAcceptableLost ||
-                    enemyFleet.isEmpty()
-            enemyWin = myLostCount >=
-                    location.myAcceptableLost ||
-                    myFleet.isEmpty()
-        }
     }
-
-    val winner = when {
-        myWin && enemyWin -> Players.NONE
-        myWin -> player
-        else -> opponent
-    }
-    return result(winner)
 }
 
 private fun killUnit(shipList: MutableList<Ship>, targetShipType: ShipType) {

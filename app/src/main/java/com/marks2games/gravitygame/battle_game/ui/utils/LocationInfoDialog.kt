@@ -1,7 +1,6 @@
 package com.marks2games.gravitygame.battle_game.ui.utils
 
 import androidx.compose.foundation.border
-import com.marks2games.gravitygame.ui.theme.DialogCloseButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +16,7 @@ import androidx.compose.foundation.verticalScroll
 import com.marks2games.gravitygame.ui.theme.ConsolePanel as Card
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import com.marks2games.gravitygame.battle_game.domain.battleLossRange
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -182,7 +182,8 @@ fun LocationInfoDialog(
                             Slider(
                                 value = movementUiState.acceptableLost,
                                 onValueChange = {battleModel.changeValueAcceptableLost(value = it)},
-                                valueRange = 1f..6f,
+                                enabled = !battleModel.isBase(movementUiState.locationForInfo),
+                                valueRange = battleLossRange.first.toFloat()..battleLossRange.last.toFloat(),
                                 steps = 4,
                                 modifier = modifier
                                     .border(

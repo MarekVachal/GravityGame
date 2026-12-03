@@ -6,6 +6,7 @@ import com.marks2games.gravitygame.battle_game.domain.Battlefield
 import com.marks2games.gravitygame.battle_game.domain.calculateBattle
 import com.marks2games.gravitygame.core.data.model.Ship
 import com.marks2games.gravitygame.core.data.model.enum_class.ShipType
+import com.marks2games.gravitygame.battle_game.domain.battleLossRange
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -52,7 +53,7 @@ class AiMovement(private val random: Random = Random.Default) {
             val reset = initial.map { location ->
                 location.copy(enemyShipList = location.enemyShipList.map {
                     it.withMovement(currentPosition = location.id, startingPosition = location.id, hasMoved = false)
-                }, enemyAcceptableLost = 1)
+                }, enemyAcceptableLost = if (location.id == initial[home].id || location.id == initial[target].id) battleLossRange.last else 1)
             }
             val units = reset.flatMapIndexed { index, location ->
                 location.enemyShipList.map { UnitAt(it, index) }
@@ -149,7 +150,8 @@ class AiMovement(private val random: Random = Random.Default) {
             val aftermath = board.mapIndexed { index, location ->
                 val next = if (location.myShipList.isNotEmpty() && location.enemyShipList.isNotEmpty()) {
                     val maxLoss = if (difficulty == AiDifficulty.EASY) 1 else location.enemyShipList.size
-                    val outcome = (1..maxLoss).map { acceptable ->
+                    val budgets = if (index == home || index == target) battleLossRange.last..battleLossRange.last else 1..maxLoss
+                    val outcome = budgets.map { acceptable ->
                         val configured = location.copy(enemyAcceptableLost = acceptable)
                         val battle = calculateBattle(configured, human, ai)
                         val myLost = location.enemyShipList - battle.location.enemyShipList.toSet()
@@ -204,8 +206,8 @@ class AiMovement(private val random: Random = Random.Default) {
                 else -> {
                     val defense = board[home].copy(
                         myShipList = threats,
-                        myAcceptableLost = threats.size,
-                        enemyAcceptableLost = guard.size,
+                        myAcceptableLost = battleLossRange.last,
+                        enemyAcceptableLost = battleLossRange.last,
                     )
                     if (calculateBattle(defense, human, ai).winner == human) 145 else 0
                 }

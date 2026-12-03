@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.marks2games.gravitygame.battle_game.data.model.enum_class.GameTypeTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-02T11:13:22.118Z" hostname="MAREK" time="0.074">
+  <properties/>
+  <testcase name="persistedNamesRoundTrip" classname="com.marks2games.gravitygame.battle_game.data.model.enum_class.GameTypeTest" time="0.05"/>
+  <testcase name="invalidWireValuesReturnNull" classname="com.marks2games.gravitygame.battle_game.data.model.enum_class.GameTypeTest" time="0.006"/>
+  <testcase name="missingWireFieldPropagatesNullAtTheCallSite" classname="com.marks2games.gravitygame.battle_game.data.model.enum_class.GameTypeTest" time="0.006"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

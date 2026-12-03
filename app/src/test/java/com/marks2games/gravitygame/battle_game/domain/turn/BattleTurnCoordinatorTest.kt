@@ -75,6 +75,7 @@ class BattleTurnCoordinatorTest {
     fun `timer expiry and manual request resolve and save one turn`() = runBlocking {
         val engine = mockk<BattleEngine>(relaxUnitFun = true)
         every { engine.snapshot } returns MutableStateFlow(BattleSnapshot())
+        every { engine.distributeStartingFleet(Players.PLAYER1, any()) } returns true
         every { engine.conductBattles(Players.PLAYER1, Players.PLAYER2) } returns BattleLosses(2, 3)
         every { engine.result(Players.PLAYER1) } returns BattleResultEnum.WIN
 
