@@ -132,7 +132,7 @@ class BattleEngine @Inject constructor() {
             } else {
                 val (position, member) = existing.getValue(order.id)
                 if (position != start || member.type != type ||
-                    (start != end && !legalRoute(start, end, type, hostile))) return false
+                    (start != end && !legalRoute(locations[start], locations[end], type, hostile))) return false
                 member
             }
             fleets[end].add(ship.withMovement(currentPosition = end,
@@ -167,7 +167,8 @@ class BattleEngine @Inject constructor() {
         val destinations = if (hasWarper(start)) {
             locations.indices.filter { it != start }
         } else {
-            locations[start].getConnectionsList().filter { canTravelBetween(start, it, opponent) }
+            val origin = locations[start]
+            origin.getConnectionsList().filter { canTravelBetween(origin, locations[it], opponent) }
         }
         val reachable = destinations.toSet()
         publish(locations.map { location ->
@@ -191,17 +192,9 @@ class BattleEngine @Inject constructor() {
         if (start == null || destination == null || start !in locations.indices || destination !in locations.indices ||
             start == destination || shipsAlreadySelected < 0) return false
         if (shipType == ShipType.WARPER && !isWarperPresent) return false
-        if (!legalRoute(start, destination, shipType, opponent)) return false
+        if (!legalRoute(locations[start], locations[destination], shipType, opponent)) return false
         return locations[destination].myShipList.size + shipsAlreadySelected < battlefield.shipLimitOnPosition
     }
-
-    private fun canTravelBetween(start: Int, destination: Int, opponent: Players): Boolean {
-        return destination in locations[start].getConnectionsList() &&
-            (locations[start].owner != opponent || locations[destination].owner != opponent)
-    }
-
-    private fun legalRoute(start: Int, end: Int, type: ShipType, hostile: Players) =
-        type == ShipType.WARPER || canTravelBetween(start, end, hostile)
 
     internal fun moveFleet(start: Int, destination: Int, fleet: Map<ShipType, Int>, acceptableLoss: Int): Boolean {
         val origin = locations.getOrNull(start) ?: return false
@@ -211,7 +204,7 @@ class BattleEngine @Inject constructor() {
         for ((type, count) in fleet) {
             if (count < 0) return false
             if (count == 0) continue
-            if (!legalRoute(start, destination, type, opponent)) return false
+            if (!legalRoute(origin, target, type, opponent)) return false
             val members = origin.myShipList.selectMovable(type, count)
             if (members.size != count) return false
             selected.addAll(members)
@@ -294,7 +287,7 @@ class BattleEngine @Inject constructor() {
         if (ships.size < excess) return false
         for (ship in ships.take(excess)) {
             val destination = base.getConnectionsList().filter {
-                updated[it].myShipList.size < limit && legalRoute(baseId, it, ship.type, opponent)
+                updated[it].myShipList.size < limit && legalRoute(base, locations[it], ship.type, opponent)
             }.randomOrNull(random) ?: return false
             val origin = updated[baseId]
             val target = updated[destination]

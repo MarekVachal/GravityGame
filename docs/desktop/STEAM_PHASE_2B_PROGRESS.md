@@ -32,3 +32,18 @@ Compared the generated `app/build/reports/battle-simulation/master/exact/expande
 **Remaining limitations.** Both shared test targets run on the JVM. The Android engine still owns battle orchestration and final ownership. The separate legacy-size opt-in batch was not run for this slice.
 
 **Next step.** 2B.2a, extract route legality into shared movement rules.
+
+## 2B.2a complete — route legality
+
+Verified the 2B.1 combat migration at `14fd2a4` on `feature/steam-desktop`. Moved `canTravelBetween` and `legalRoute` into shared `BattleMovementRules.kt`. Both take explicit origin and destination locations and the hostile player. Ordinary ships follow the origin’s outgoing links and cannot travel between two hostile-owned locations. Warpers bypass both route restrictions. The engine retains index, selection and capacity checks, ordered destination iteration, and all state updates.
+
+| Offline Gradle command | Result |
+|---|---|
+| `:app:assembleDebug :app:testDebugUnitTest --rerun :shared:desktopTest --rerun :shared:testAndroidHostTest --rerun --offline` | Debug assembly passed. Android had 85 passes, 2 opt-in skips and 0 failures. All 9 BattleCommandRegressionTest and 4 AiMovementTest cases passed. Each shared target had 30 passes, 0 skips and 0 failures, including the 3 new route cases covering direction and order, hostile ownership and Warper travel. |
+| `:app:testDebugUnitTest --rerun --tests com.marks2games.gravitygame.battle_game.domain.ExpandedBattleSimulationTest -PbattleSeed=1000 -PbattleScenarios=1000 -PbattleExactIds=true --offline` | Expanded exact-ID batch passed, 1 test, 0 skips or failures. |
+
+Compared the generated expanded CSV by seed against the [tracked 2A.0 archive](reference/phase-2a0-e6538f5-exact-1000-1999.csv). Both contained exactly one record for each seed from 1000 through 1999. All 18 deterministic fields matched in all 1,000 records, excluding only `elapsedMs`. Outcomes were 306 P1 wins, 284 P2 wins, 385 draws and 25 turn-limit exits. The run recorded 3,726 turns, 19,961 actions, 2,016 P1 casualties and 1,982 P2 casualties, with zero violations or ID substitutions.
+
+**Limitations.** Shared validation ran on desktop JVM and Android host. Separate legacy-size replay and on-device gameplay checks were NOT RUN for this slice.
+
+**Next step.** 2B.2b, extract ordered movable-ship selection and the original-base loss-budget clamp.
