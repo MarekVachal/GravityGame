@@ -107,3 +107,20 @@ Base revision `ddf26be08ea3d10e6726ecb89d4030aeffe842cf` on feature/steam-deskto
 | Separate Android regression run | 48 passed, 0 failed or skipped. Included FleetIdentityRegressionTest, BattleEngineTest, BattleRulesRegressionTest, BattleCommandRegressionTest, CombatOracleTest, BattleTurnCoordinatorTest, CoordinatorTerminalRegressionTest, TurnTimerRegressionTest. |
 
 The targeted run includes exact ordered fleet IDs on undo and remote reconstruction, ownership on mutual destruction, initial 11-ship concentration, and fixed loss budgets of six on both sides at both original bases. Source comparison against the starting revision confirmed that each relocated model retained its declaration and the only edits to engine, combat and coordinator files removed those declarations. All four slices are complete. **Next planned step: 2A.4, movement command and deployment models.**
+
+## 2A.4 — deployment DTOs and projection
+
+Base revision `6e7886574d68c4ffce859f17827d5fbc193e4148` on feature/steam-desktop. MovementRecord and FleetMove, including originFleetBeforeMove and previousLoss, already reside in commonMain from 2A.3.
+
+**2A.4.1 verified.** Relocated `data/model/realtime_database/MoveForDatabase.kt` from A to S. SimplifiedMove, AcceptableLost and SimplifiedShip retain their original packages, public no-arg construction, mutable properties, names, ordered list types and defaults. Replaced AndroidX @Keep with three exact class-and-member rules in `app/proguard-rules.pro`. The minified release build type includes this file and it retains generic Signature attributes. Verified rule coverage by inspection. Debug JVM tests in DeploymentWireTest used the Firebase Realtime Database mapper offline to read/write the original nested fields and restore absent-field defaults. Android Studio Gradle assembled debug and reran the full Android suite (93 passed, two opt-in skips) and both shared targets (16 passed each).
+
+**2A.4.2 verified.** Relocated `domain/ToSimplifiedMove.kt` from A to S and made opponentDeployment public for Android callers. The projection bodies are identical to the starting revision. The ordered-ID assertion from FleetIdentityRegressionTest is now covered in `T/battle_game/domain/DeploymentProjectionTest.kt` together with both fleet perspectives, independent thresholds, repeated types, wire names and nullable positions. The Android test still checks engine selection, undo and receiver reconstruction. Added a command fixture for simultaneous exchange of persistent IDs between two full nodes.
+
+| Final worktree validation | Observed result |
+|---|---|
+| `:app:assembleDebug :app:testDebugUnitTest` | Debug assembled. 94 passed, 2 opt-in simulations skipped, 0 failed. |
+| `:shared:desktopTest :shared:testAndroidHostTest` | 18 passed on each target, 0 skipped or failed. |
+| Dedicated Android regressions | 28/28 passed across the Firebase mapper, engine, command, fleet identity and coordinator terminal suites and the selected-second-ship exact replay. Includes ordered undo, threshold overrides, opening deployment, malformed DTO rejection and atomic cross-moves. |
+| Expanded exact-ID replay, seeds 1000–1999 | 1/1 batch passed. All 1,000 deterministic CSV rows matched the [2A.0 reference](reference/phase-2a0-e6538f5-exact-1000-1999.csv), with elapsedMs excluded. 306 P1 wins, 284 P2 wins, 385 draws and 25 turn-limit exits. Zero ID substitutions, violations or watchdog exits. |
+
+Validation used Android Studio Gradle with explicit test reruns. The repository retains Firebase SDK I/O. Engine and coordinator retain command validation, type/count selection, deployment application and undo. Wire compatibility was exercised offline in debug and release retention rules were inspected. A minified release build and live network exchange were outside this run. **Next planned step: 2A.5, desktop demonstration.**

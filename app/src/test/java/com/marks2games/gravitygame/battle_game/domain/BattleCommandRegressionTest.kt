@@ -134,6 +134,24 @@ class BattleCommandRegressionTest {
     }
 
     @Test
+    fun fullDestinationsCanExchangeExactIdsInOneDeployment() {
+        val first = Cruiser(-12, ShipMovement(0, 0))
+        val second = Cruiser(-41, ShipMovement(1, 1))
+        val nodes = listOf(
+            Location(0, listOf(1), enemyShipList = listOf(first)),
+            Location(1, listOf(0), enemyShipList = listOf(second)),
+        )
+        val receiver = BattleEngine()
+        receiver.setMap(Battlefield(0, 1, shipLimitOnPosition = 1, shipLimitOnMap = 2), nodes)
+        val planned = listOf(
+            nodes[0].copy(enemyShipList = listOf(second.withMovement(currentPosition = 0))),
+            nodes[1].copy(enemyShipList = listOf(first.withMovement(currentPosition = 1))),
+        )
+        assertTrue(receiver.applyOpponentMove(planned.opponentDeployment(), isSetup = false))
+        assertEquals(listOf(-41, -12), receiver.snapshot.value.locations.map { it.enemyShipList.single().id })
+    }
+
+    @Test
     fun malformedDeploymentsAreRejectedAsAWhole() {
         val sender = board()
         sender.createArmy(roles.first(), listOf(Cruiser(-1), Cruiser(-2)))

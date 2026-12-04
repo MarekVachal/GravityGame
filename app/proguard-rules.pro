@@ -46,6 +46,11 @@
 -keep class com.google.firebase.firestore.** { *; }
 -keep class com.google.android.gms.** { *; }
 -keep class com.google.firebase.database.** { *; }
+
+# Realtime Database reflects on the shared deployment DTOs and their list element types.
+-keep class com.marks2games.gravitygame.battle_game.data.model.realtime_database.SimplifiedMove { *; }
+-keep class com.marks2games.gravitygame.battle_game.data.model.realtime_database.AcceptableLost { *; }
+-keep class com.marks2games.gravitygame.battle_game.data.model.realtime_database.SimplifiedShip { *; }
 -dontwarn com.google.firebase.**
 -keep class com.google.firebase.messaging.** { *; }
 -dontwarn com.google.firebase.messaging.**

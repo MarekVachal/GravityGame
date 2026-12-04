@@ -36,7 +36,6 @@ class FleetIdentityRegressionTest {
         receiver.applyOpponentMove(setup, true)
         local.moveFleet(0, 1, cruisers, 2)
         val wire = local.snapshot.value.locations.toSimplifiedMove()
-        assertEquals(listOf(-12, -41), wire.simplifiedShipList.map { it.id })
         receiver.applyOpponentMove(wire, false)
         val atTarget = receiver.snapshot.value.locations[1]
         assertEquals(Cruiser(-41, ShipMovement(1, 1, false)), atTarget.enemyShipList.single())

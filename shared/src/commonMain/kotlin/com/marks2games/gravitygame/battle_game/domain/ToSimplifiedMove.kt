@@ -6,7 +6,7 @@ import com.marks2games.gravitygame.battle_game.data.model.realtime_database.Simp
 import com.marks2games.gravitygame.battle_game.data.model.Location
 
 /** Serialize an AI plan, whose acting ships occupy the opponent side of each location. */
-internal fun List<Location>.opponentDeployment(): SimplifiedMove =
+fun List<Location>.opponentDeployment(): SimplifiedMove =
     map { it.copy(myShipList = it.enemyShipList, myAcceptableLost = it.enemyAcceptableLost) }.toSimplifiedMove()
 
 fun List<Location>.toSimplifiedMove(): SimplifiedMove {
