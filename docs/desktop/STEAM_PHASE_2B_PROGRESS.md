@@ -47,3 +47,20 @@ Compared the generated expanded CSV by seed against the [tracked 2A.0 archive](r
 **Limitations.** Shared validation ran on desktop JVM and Android host. Separate legacy-size replay and on-device gameplay checks were NOT RUN for this slice.
 
 **Next step.** 2B.2b, extract ordered movable-ship selection and the original-base loss-budget clamp.
+
+## 2B.2b complete — movable-ship selection and loss budgets
+
+Verified the 2B.2a route extraction at `8aafdae` on `feature/steam-desktop`. Moved `battleLossRange` and `selectMovable` to shared `BattleMovementRules.kt` in the same package. The selector is public so the Android engine and replay harness can call it across the module boundary. It takes the first eligible ships of the requested type in fleet order and preserves their persistent IDs. The engine delegates its budget calculation to `Battlefield.lossBudget`, which returns six at either original base and the requested threshold elsewhere. The engine still owns `moveFleet`, `applyDeployment` and the nullable previous-loss fallback during undo.
+
+| Offline Gradle command | Result |
+|---|---|
+| `:app:assembleDebug :app:testDebugUnitTest --rerun :shared:desktopTest --rerun :shared:testAndroidHostTest --rerun --offline` | Debug assembly passed. Android had 86 passes, 2 opt-in skips and 0 failures. Shared desktop and Android host each had 30 passes, 0 skips and 0 failures. |
+| `:app:testDebugUnitTest --rerun --tests com.marks2games.gravitygame.battle_game.domain.ExpandedBattleSimulationTest -PbattleSeed=1000 -PbattleScenarios=1000 -PbattleExactIds=true --offline` | Expanded exact-ID batch passed, 1 test, 0 skips or failures. |
+
+All 10 battle command and 6 fleet identity cases passed, as did the headless exact replay that moves the second of two ships of the same type. These cases cover ordered selection, moved-ship exclusion, restoration of the previous threshold on undo and retention of an intervening threshold edit. A new command regression captured both original bases, verified the ownership swap, reset enemy thresholds and checked that both sides still had a threshold of six at both bases.
+
+Compared the generated expanded CSV by seed against the [tracked 2A.0 archive](reference/phase-2a0-e6538f5-exact-1000-1999.csv). Both files contained each seed from 1000 through 1999 exactly once. All 18 deterministic fields matched for every seed, excluding only `elapsedMs`. The run recorded 306 P1 wins, 284 P2 wins, 385 draws and 25 turn-limit exits, with 3,726 turns, 19,961 actions, 2,016/1,982 P1/P2 casualties, zero violations and zero ID substitutions.
+
+**Limitations.** Shared tests ran on desktop JVM and Android host. Separate legacy-size replay and on-device gameplay checks were NOT RUN for this slice.
+
+**Next step.** 2B.3a, verify local movement and undo contracts in the Android engine.

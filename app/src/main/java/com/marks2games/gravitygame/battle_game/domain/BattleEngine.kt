@@ -23,12 +23,6 @@ import kotlinx.coroutines.flow.update
 import kotlin.random.Random
 import javax.inject.Inject
 
-// Both Android loss selectors offer the six integer thresholds 1 through 6.
-val battleLossRange = 1..6
-
-internal fun List<Ship>.selectMovable(type: ShipType, count: Int): List<Ship> =
-    filter { it.type == type && !it.hasMoved }.take(count)
-
 @ViewModelScoped
 class BattleEngine @Inject constructor() {
     private val _snapshot = MutableStateFlow(BattleSnapshot())
@@ -150,7 +144,7 @@ class BattleEngine @Inject constructor() {
     }
 
     private fun budget(position: Int, requested: Int) =
-        if (battlefield.isBase(position)) battleLossRange.last else requested
+        battlefield.lossBudget(position, requested)
 
     fun isBase(position: Int?) = battlefield.isBase(position)
 

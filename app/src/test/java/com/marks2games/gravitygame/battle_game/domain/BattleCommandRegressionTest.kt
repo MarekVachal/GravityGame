@@ -134,6 +134,27 @@ class BattleCommandRegressionTest {
     }
 
     @Test
+    fun capturedOriginalBasesKeepBothLossThresholdsAtSix() {
+        val engine = board(map.locationList.map { node ->
+            when (node.id) {
+                field.player1Base -> node.copy(enemyShipList = listOf(Warper(-1)))
+                field.player2Base -> node.copy(myShipList = listOf(Warper(-2)))
+                else -> node
+            }
+        })
+        engine.conductBattles(Players.PLAYER1, Players.PLAYER2)
+        val locations = engine.snapshot.value.locations
+        assertEquals(Players.PLAYER2, locations[field.player1Base].owner)
+        assertEquals(Players.PLAYER1, locations[field.player2Base].owner)
+
+        engine.resetEnemyAcceptableLoss()
+        for (base in listOf(field.player1Base, field.player2Base)) {
+            assertFalse(engine.setAcceptableLoss(base, 1))
+        }
+        assertBaseBudgets(engine)
+    }
+
+    @Test
     fun fullDestinationsCanExchangeExactIdsInOneDeployment() {
         val first = Cruiser(-12, ShipMovement(0, 0))
         val second = Cruiser(-41, ShipMovement(1, 1))
