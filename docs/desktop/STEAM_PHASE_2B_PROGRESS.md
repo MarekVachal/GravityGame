@@ -92,3 +92,20 @@ All six opening fixtures passed in the full Android run. Repeating seed 41 repro
 **Limitations.** The expanded exact-ID replay and 2A.0 archive comparison were NOT RUN. This test-only checkpoint made no production extraction or boundary change. The legacy-size batch and on-device gameplay checks were also NOT RUN.
 
 **Next step.** 2B.4, extract and validate the battle result decision.
+
+## 2B.4 complete — battle outcome
+
+Verified the 2B.3b opening checkpoint at `d5c03ec` on `feature/steam-desktop`. Extracted the result decision to `shared/commonMain` in `BattleOutcome.kt`, using the locations, original battlefield bases and player perspective. The Android engine delegates the decision and retains its early return for `Players.NONE` so querying the result before map setup still returns null. Combat resolution, ownership updates and snapshot publication remain in the engine.
+
+| Offline Gradle command | Result |
+|---|---|
+| `:app:assembleDebug :app:testDebugUnitTest --rerun :shared:desktopTest --rerun :shared:testAndroidHostTest --rerun --offline` | Debug assembly passed. Android had 88 passes, 2 opt-in skips and 0 failures. Both shared targets had 37 passes, 0 skips and 0 failures each. |
+| `:app:testDebugUnitTest --rerun --tests com.marks2games.gravitygame.battle_game.domain.ExpandedBattleSimulationTest -PbattleSeed=1000 -PbattleScenarios=1000 -PbattleExactIds=true --offline` | Expanded exact-ID batch passed, 1 test, 0 skips or failures. |
+
+The Android run included 10 battle rules, 4 engine and 1 combat oracle cases, including the new pre-map result check. Both shared targets passed all 7 direct outcome cases, 9 combat oracle cases and the snapshot immutability case. The outcome tests cover both player perspectives, an ongoing battle, dual capture with an eliminated fleet, mutual elimination, capture of either original base, and the existing loss-before-win order when capture and elimination overlap.
+
+Compared the expanded CSV by seed against the [tracked 2A.0 archive](reference/phase-2a0-e6538f5-exact-1000-1999.csv). Both files contained every seed from 1000 through 1999 exactly once. All 18 deterministic fields matched on all 1,000 records, excluding only `elapsedMs`. The run recorded 306 P1 wins, 284 P2 wins, 385 draws and 25 turn-limit exits, with 3,726 turns, 19,961 actions, 2,016/1,982 P1/P2 casualties, zero violations and zero ID substitutions.
+
+**Limitations.** The separate legacy-size batch and on-device gameplay checks were NOT RUN for this slice.
+
+**Next step.** 2B.5a, pass the AI army supplier from the Android coordinator into the engine.

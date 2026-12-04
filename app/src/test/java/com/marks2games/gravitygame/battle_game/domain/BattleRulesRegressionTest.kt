@@ -14,6 +14,11 @@ internal fun TinyMap.battlefield() =
     Battlefield(player1Base, player2Base, shipLimitOnPosition, shipLimitOnMap)
 
 class BattleRulesRegressionTest {
+    @Test
+    fun noPlayerHasNoResultBeforeMapSetup() {
+        assertNull(BattleEngine().result(Players.NONE))
+    }
+
     private val map = TinyMap()
     private val p1 = Players.PLAYER1
     private val p2 = Players.PLAYER2

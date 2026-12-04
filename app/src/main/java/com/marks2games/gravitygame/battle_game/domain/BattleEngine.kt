@@ -340,23 +340,8 @@ class BattleEngine @Inject constructor() {
     }
 
     fun result(player: Players): BattleResultEnum? {
-        val opponent = when (player) {
-            Players.PLAYER1 -> Players.PLAYER2
-            Players.PLAYER2 -> Players.PLAYER1
-            Players.NONE -> return null
-        }
-
-        val playerBaseCaptured = locations[battlefield.baseOf(player)].owner == opponent
-        val opponentBaseCaptured = locations[battlefield.baseOf(opponent)].owner == player
-        return when {
-            playerBaseCaptured && opponentBaseCaptured -> BattleResultEnum.DRAW
-            !playerBaseCaptured && !opponentBaseCaptured && locations.all {
-                it.myShipList.isEmpty() && it.enemyShipList.isEmpty()
-            } -> BattleResultEnum.DRAW
-            playerBaseCaptured || locations.all { it.myShipList.isEmpty() } -> BattleResultEnum.LOSE
-            opponentBaseCaptured || locations.all { it.enemyShipList.isEmpty() } -> BattleResultEnum.WIN
-            else -> null
-        }
+        if (player == Players.NONE) return null
+        return battleOutcome(locations, battlefield, player)
     }
 
     private fun List<Ship>.countByType(): Map<ShipType, Int> {
