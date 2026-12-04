@@ -10,6 +10,7 @@ import com.marks2games.gravitygame.battle_game.domain.BattleHistoryRepository
 import com.marks2games.gravitygame.battle_game.domain.BattleResult
 import com.marks2games.gravitygame.battle_game.domain.BattleEngine
 import com.marks2games.gravitygame.battle_game.domain.ai.AiDifficulty
+import com.marks2games.gravitygame.battle_game.domain.ai.createAiArmy
 import com.marks2games.gravitygame.battle_game.data.model.enum_class.GameType
 import com.marks2games.gravitygame.battle_game.domain.ScoredBattleRepository
 import com.marks2games.gravitygame.battle_game.domain.ScoredFleet
@@ -93,7 +94,7 @@ class BattleTurnCoordinator @Inject constructor(
                 completeBattle(game, BattleResultEnum.WIN, EndOfGameType.CAPITULATION)
             }
             if (onlineGame == null) {
-                engine.createOfflineOpponent(game.opponent)
+                engine.createOfflineOpponent(game.opponent, ::createAiArmy)
             } else if (isActive(game)) {
                 try {
                     syncOpponent(game, isSetup = true)

@@ -9,7 +9,6 @@ import com.marks2games.gravitygame.battle_game.data.model.enum_class.Players
 import com.marks2games.gravitygame.battle_game.data.model.realtime_database.SimplifiedMove
 import com.marks2games.gravitygame.battle_game.domain.ai.AiDifficulty
 import com.marks2games.gravitygame.battle_game.domain.ai.AiMovement
-import com.marks2games.gravitygame.battle_game.domain.ai.createAiArmy
 import com.marks2games.gravitygame.core.data.model.Cruiser
 import com.marks2games.gravitygame.core.data.model.Destroyer
 import com.marks2games.gravitygame.core.data.model.Ghost
@@ -78,11 +77,11 @@ class BattleEngine @Inject constructor() {
         }, MovementRecord())
     }
 
-    fun createOfflineOpponent(opponent: Players) {
+    fun createOfflineOpponent(opponent: Players, fleetSupplier: (shipLimitOnMap: Int) -> List<Ship>) {
         val base = battlefield.baseOf(opponent)
         if (locations[base].enemyShipList.isNotEmpty()) return
 
-        val ships = createAiArmy(battlefield.shipLimitOnMap)
+        val ships = fleetSupplier(battlefield.shipLimitOnMap)
             .map { it.withMovement(currentPosition = base, startingPosition = base) }
         updateLocation(base) { it.copy(enemyShipList = ships) }
     }

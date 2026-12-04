@@ -109,3 +109,20 @@ Compared the expanded CSV by seed against the [tracked 2A.0 archive](reference/p
 **Limitations.** The separate legacy-size batch and on-device gameplay checks were NOT RUN for this slice.
 
 **Next step.** 2B.5a, pass the AI army supplier from the Android coordinator into the engine.
+
+## 2B.5a complete — offline opponent fleet supplier
+
+Verified the 2B.4 battle outcome extraction at `9f2dde0` on `feature/steam-desktop`. The Android coordinator now passes `::createAiArmy` into `BattleEngine.createOfflineOpponent` during offline setup. The engine checks the opponent’s original base first. If its enemy fleet is empty, the engine calls the supplier with `battlefield.shipLimitOnMap`, anchors the supplied ships’ current and starting positions at that base in list order, and publishes the update.
+
+| Offline Gradle command | Result |
+|---|---|
+| `:app:assembleDebug :app:testDebugUnitTest --rerun :shared:desktopTest --rerun :shared:testAndroidHostTest --rerun --offline` | Debug assembly passed. Android had 89 passes, 2 opt-in skips and 0 failures. Both shared targets had 37 passes, 0 skips and 0 failures each. |
+| `:app:testDebugUnitTest --rerun --tests com.marks2games.gravitygame.battle_game.domain.ExpandedBattleSimulationTest -PbattleSeed=1000 -PbattleScenarios=1000 -PbattleExactIds=true --offline` | Expanded exact-ID batch passed, 1 test, 0 skips or failures. |
+
+The full Android run included all 12 battle command, 10 battle rules, 2 battle turn coordinator and 6 coordinator terminal regression cases. A new supplier test for both roles verified a custom map limit of eight, preservation of ship types and ordered IDs, and both initial position fields. Repeated setup kept the same snapshot and skipped the supplier. The existing factory test passed for Tiny’s eleven-ship limit.
+
+Compared the expanded CSV by seed against the [tracked 2A.0 archive](reference/phase-2a0-e6538f5-exact-1000-1999.csv). Each file contained every seed from 1000 through 1999 exactly once. All 18 deterministic fields matched for every seed, excluding only `elapsedMs`. The run recorded 306 P1 wins, 284 P2 wins, 385 draws and 25 turn-limit exits, with 3,726 turns, 19,961 actions, 2,016/1,982 P1/P2 casualties, zero violations and zero ID substitutions.
+
+**Limitations.** The separate legacy-size batch and on-device gameplay checks were NOT RUN for this slice.
+
+**Next step.** 2B.5b, pass the suspend AI turn planner from the Android coordinator into the engine.

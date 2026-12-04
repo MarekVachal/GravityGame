@@ -3,6 +3,7 @@ package com.marks2games.gravitygame.battle_game.domain
 import com.marks2games.gravitygame.battle_game.data.model.Location
 import com.marks2games.gravitygame.battle_game.data.model.enum_class.Players
 import com.marks2games.gravitygame.battle_game.domain.ai.AiDifficulty
+import com.marks2games.gravitygame.battle_game.domain.ai.createAiArmy
 import com.marks2games.gravitygame.battle_game.ui.maps.TinyMap
 import com.marks2games.gravitygame.core.data.model.*
 import com.marks2games.gravitygame.core.data.model.enum_class.ShipType
@@ -130,12 +131,38 @@ class BattleCommandRegressionTest {
     }
 
     @Test
+    fun offlineOpponentUsesMapLimitAndSkipsSupplierWhenBaseIsPopulated() {
+        val customField = field.copy(shipLimitOnMap = 8)
+        val fleet = listOf(Ghost(-17), Warper(-3))
+        for (role in roles) {
+            val opponent = roles.single { it != role }
+            val base = customField.baseOf(opponent)
+            val engine = BattleEngine()
+            engine.setMap(customField, map.locationList)
+            engine.createArmy(role, listOf(Cruiser(-1)))
+
+            val requestedLimits = mutableListOf<Int>()
+            engine.createOfflineOpponent(opponent) { limit ->
+                requestedLimits.add(limit)
+                fleet
+            }
+            assertEquals(listOf(customField.shipLimitOnMap), requestedLimits)
+            val initial = engine.snapshot.value
+            assertEquals(fleet.map { it.withMovement(currentPosition = base, startingPosition = base) },
+                initial.locations[base].enemyShipList)
+
+            engine.createOfflineOpponent(opponent) { error("Repeated setup requested a new fleet") }
+            assertSame(initial, engine.snapshot.value)
+        }
+    }
+
+    @Test
     fun baseBudgetsSurviveCommandsResetAndAi() = runBlocking {
         for (role in roles) {
             val opponent = roles.single { it != role }
             val engine = board()
             engine.createArmy(role, listOf(Warper(-1)))
-            engine.createOfflineOpponent(opponent)
+            engine.createOfflineOpponent(opponent, ::createAiArmy)
             for (base in listOf(field.player1Base, field.player2Base)) {
                 assertFalse(engine.setAcceptableLoss(base, 1))
                 assertFalse(engine.setAcceptableLoss(base, 7))
