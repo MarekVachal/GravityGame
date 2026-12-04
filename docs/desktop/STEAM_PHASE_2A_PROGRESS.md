@@ -64,3 +64,26 @@ Moved the static HP, firepower and priority assertions from the Android BattleRu
 Ran the Windows Gradle wrapper with all listed final tasks in one invocation. Used `--rerun` for each test task and desktop compilation. Exit 0. The expanded seed replay remains recorded under 2A.0.
 
 **Remaining dependencies and next step.** Android owns resource IDs and the Sentry-reporting ship-type parser. TinyMap still combines logical topology with rendering, and Battlefield is declared in the Android engine file. Phase 2A.1 is complete. The next planned slice is **2A.2.1: extract Battlefield**.
+
+## 2A.2 — logical map topology
+
+Base revision `154760626da4d242d3344080430ef8acb100212a` on `feature/steam-desktop`.
+
+**2A.2.1 verified.** Relocated the Battlefield data class from `A/battle_game/domain/BattleEngine.kt` to `S/battle_game/domain/Battlefield.kt` with its existing package, constructor and base lookup. The full Android suite, including engine and AI fixtures with non-Tiny fields, recorded 90 passes, two opt-in skips and no failures. Debug assembled. Both shared targets passed 7/7.
+
+**2A.2.2 verified.** `S/battle_game/domain/TinyMapTopology.kt` defines the TINY identifier, eight ordered nodes, logical centers in start/top percentages, ordered neighbors, twelve oriented routes in draw order, original bases (0/7), capacities (6 per position, 11 per fleet) and the 80-second turn. The Android adapter in `A/battle_game/ui/maps/TinyMap.kt` derives fresh Location records from those nodes. Its layout reads the shared centers, node IDs and route endpoints while retaining the Android constraints, assets, modifiers and hit targets. The existing map selection and nullable parser still determine default and unknown-map behavior. Opening deployment continues to allow an initially over-capacity base.
+
+Moved the fixed topology assertions from the Android BattleRulesRegressionTest into `T/battle_game/domain/TinyMapTopologyTest.kt`, including separate coverage for traversal order, draw order/orientation, and coordinates. The Android test compares the selected map adapter with the shared definition. A source comparison with the pre-extraction renderer resolved the shared coordinates and endpoints and found identical node, route and overlay calls. Visual geometry and hit testing were checked at source level; on-device interaction was outside this run.
+
+| Windows wrapper validation | Observed result |
+|---|---|
+| `:app:assembleDebug :app:testDebugUnitTest` | Debug assembled. 90 passed, 2 opt-in simulations skipped, 0 failed. |
+| `:shared:desktopTest :shared:testAndroidHostTest` | 11 passed on each target, 0 failed or skipped. |
+| Filtered Android topology and opening tests | 8/8 passed. Covered map selection, role-specific setup, manual/automatic deployment round-trip, atomic failure, below/at capacity, maximum fleet with exact IDs, projected occupancy and coordinator retry. |
+| Filtered `TinyMapTopologyTest` | 4/4 passed on each shared target. |
+
+**2A.2 follow-up verified.** Extracted the node and route data classes from TinyMapTopology to `S/battle_game/domain/BattleMapNode.kt` and `S/battle_game/domain/BattleMapRoute.kt` so other maps can use them directly. Debug assembly passed. The Android suite recorded 90 passes and two opt-in skips. Both shared targets passed 11/11.
+
+**Directed routes verified.** Shared BattleMapRoute accepts `oneWay = true` for travel from its source to its destination. BattleMapNode derives ordered outgoing connections from incident routes. Tiny keeps all twelve routes bidirectional. Shared tests cover mixed directions and neighbor order. An Android command test verifies cruiser reachability, forward movement and atomic rejection of reverse movement. Debug assembled, Android recorded 91 passes and two opt-in skips, and both shared targets passed 12/12.
+
+Each test task was explicitly rerun. No open regression from this slice. Location and the Android BattleMap rendering contract remain in the app. **Next planned slice: 2A.3.1, move Location into commonMain.**

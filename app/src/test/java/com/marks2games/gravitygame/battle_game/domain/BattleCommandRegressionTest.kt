@@ -20,6 +20,26 @@ class BattleCommandRegressionTest {
         BattleEngine().apply { setMap(field, nodes) }
 
     @Test
+    fun oneWayRouteAllowsCruiserMovementOnlyFromItsSource() {
+        val route = BattleMapRoute(0, 1, oneWay = true)
+        val nodes = listOf(BattleMapNode(0, 0, 50, route), BattleMapNode(1, 100, 50, route))
+        val engine = BattleEngine()
+        engine.setMap(Battlefield(0, 1, 6, 11), nodes.map { Location(it.id, it.connections) })
+
+        engine.createArmy(Players.PLAYER1, listOf(Cruiser(3)))
+        engine.markReachableLocations(0, Players.PLAYER2)
+        assertTrue(engine.isReachable(1))
+        assertTrue(engine.moveFleet(0, 1, cruiser, 6))
+
+        engine.createArmy(Players.PLAYER2, listOf(Cruiser(4)))
+        engine.markReachableLocations(1, Players.PLAYER1)
+        assertFalse(engine.isReachable(0))
+        val before = engine.snapshot.value
+        assertFalse(engine.moveFleet(1, 0, cruiser, 6))
+        assertEquals(before, engine.snapshot.value)
+    }
+
+    @Test
     fun manualAndAutomaticOpeningRoundTripOnEitherClient() {
         for (role in roles) {
             val enemy = roles.single { it != role }

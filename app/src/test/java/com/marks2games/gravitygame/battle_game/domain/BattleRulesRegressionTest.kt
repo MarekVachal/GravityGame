@@ -20,15 +20,12 @@ class BattleRulesRegressionTest {
 
     @Test
     fun tinyMapRepositorySelectionAndOrderedTopology() {
-        assertTrue(SharedPlayerDataRepository().getBattleMap() is TinyMap)
-        assertEquals((0..7).toList(), map.locationList.map { it.id })
-        assertEquals(
-            listOf(listOf(1,2,3), listOf(0,5,4), listOf(0,5,6), listOf(0,4,6),
-                listOf(1,3,7), listOf(1,2,7), listOf(2,3,7), listOf(4,5,6)),
-            map.locationList.map { it.getConnectionsList() },
-        )
-        assertEquals(listOf(0, 7, 6, 11, 80),
-            listOf(map.player1Base, map.player2Base, map.shipLimitOnPosition, map.shipLimitOnMap, map.secondsForTurn))
+        val selected = SharedPlayerDataRepository().getBattleMap()
+        assertTrue(selected is TinyMap)
+        assertEquals(TinyMapTopology.nodes.map { it.id }, selected.locationList.map { it.id })
+        assertEquals(TinyMapTopology.nodes.map { it.connections }, selected.locationList.map { it.getConnectionsList() })
+        assertEquals(TinyMapTopology.battlefield, (selected as TinyMap).battlefield())
+        assertEquals(TinyMapTopology.secondsForTurn, selected.secondsForTurn)
     }
 
     @Test

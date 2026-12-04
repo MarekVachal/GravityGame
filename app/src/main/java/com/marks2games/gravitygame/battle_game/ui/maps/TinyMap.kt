@@ -9,6 +9,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.marks2games.gravitygame.battle_game.data.model.FleetMove
 import com.marks2games.gravitygame.battle_game.data.model.Location
+import com.marks2games.gravitygame.battle_game.domain.TinyMapTopology
 import com.marks2games.gravitygame.battle_game.ui.utils.MapBox
 import com.marks2games.gravitygame.battle_game.ui.screens.battleMapScreen.BattleViewModel
 import androidx.constraintlayout.compose.ConstraintLayout
@@ -22,29 +23,12 @@ class TinyMap : BattleMap() {
     override val planetSize = 54.dp
     override val explosionSize = 24.dp
     override val flagSize = 24.dp
-    override val secondsForTurn = 80
-    override val shipLimitOnPosition = 6
-    override val shipLimitOnMap = 11
-    private val location0 = Location(0, listOf(1, 2, 3))
-    private val location1 = Location(1, listOf(0, 5, 4))
-    private val location2 = Location(2, listOf(0, 5, 6))
-    private val location3 = Location(3, listOf(0, 4, 6))
-    private val location4 = Location(4, listOf(1, 3, 7))
-    private val location5 = Location(5, listOf(1, 2, 7))
-    private val location6 = Location(6, listOf(2, 3, 7))
-    private val location7 = Location(7, listOf(4, 5, 6))
-    override val locationList = listOf(
-        location0,
-        location1,
-        location2,
-        location3,
-        location4,
-        location5,
-        location6,
-        location7
-    )
-    override val player1Base = locationList.first().id
-    override val player2Base = locationList.last().id
+    override val secondsForTurn = TinyMapTopology.secondsForTurn
+    override val shipLimitOnPosition = TinyMapTopology.battlefield.shipLimitOnPosition
+    override val shipLimitOnMap = TinyMapTopology.battlefield.shipLimitOnMap
+    override val locationList = TinyMapTopology.nodes.map { Location(it.id, it.connections) }
+    override val player1Base = TinyMapTopology.battlefield.player1Base
+    override val player2Base = TinyMapTopology.battlefield.player2Base
 
     @Composable
     override fun MapLayout(
@@ -56,15 +40,21 @@ class TinyMap : BattleMap() {
     ) {
 
         ConstraintLayout {
-            val startGuideline = createGuidelineFromStart(0.1f)
-            val endGuideline = createGuidelineFromEnd(0.1f)
-            val topGuideline = createGuidelineFromTop(0.25f)
-            val bottomGuideline = createGuidelineFromBottom(0.25f)
-            val centerLeftVerticalGuideline = createGuidelineFromStart(0.4f)
-            val middleLeftVerticalGuideline = createGuidelineFromStart(0.3f)
-            val centerHorizontalGuideline = createGuidelineFromTop(0.5f)
-            val centerRightVerticalGuideline = createGuidelineFromEnd(0.4f)
-            val middleRightVerticalGuideline = createGuidelineFromEnd(0.3f)
+            val nodes = TinyMapTopology.nodes
+            val routes = TinyMapTopology.routes
+            val xGuides = nodes.map { node ->
+                if (node.xPercent <= 50) createGuidelineFromStart(node.xPercent / 100f)
+                else createGuidelineFromEnd((100 - node.xPercent) / 100f)
+            }
+            val yGuides = nodes.map { node ->
+                if (node.yPercent <= 50) createGuidelineFromTop(node.yPercent / 100f)
+                else createGuidelineFromBottom((100 - node.yPercent) / 100f)
+            }
+            val middleLeftVerticalGuideline = xGuides[1]
+            val middleRightVerticalGuideline = xGuides[4]
+            val topGuideline = yGuides[1]
+            val bottomGuideline = yGuides[2]
+            val centerHorizontalGuideline = yGuides[0]
 
             val (field0, field1, field2, field3, field4, field5, field6, field7) = createRefs()
             val (route0, route1, route2, route3, route4, route5, route6, route7, route8, route9, route10, route11) = createRefs()
@@ -74,7 +64,7 @@ class TinyMap : BattleMap() {
 
             Image(
                 painter = painterResource(id = R.drawable.route),
-                contentDescription = "Route between location 0 and 1",
+                contentDescription = "Route between location ${routes[0].from} and ${routes[0].to}",
                 modifier = modifier
                     .rotate(-40f)
                     .constrainAs(route0) {
@@ -88,8 +78,8 @@ class TinyMap : BattleMap() {
 
             MovementRecordOnLine(
                 battleModel = battleModel,
-                location1 = 0,
-                location2 = 1,
+                location1 = routes[0].from,
+                location2 = routes[0].to,
                 myRecord = record,
                 //enemyRecord = enemyRecord,
                 modifier = modifier
@@ -102,7 +92,7 @@ class TinyMap : BattleMap() {
 
             Image(
                 painter = painterResource(id = R.drawable.route),
-                contentDescription = "Route between location 0 and 3",
+                contentDescription = "Route between location ${routes[1].from} and ${routes[1].to}",
                 modifier = modifier
                     .constrainAs(route1) {
                         start.linkTo(field0.end)
@@ -115,8 +105,8 @@ class TinyMap : BattleMap() {
 
             MovementRecordOnLine(
                 battleModel = battleModel,
-                location1 = 0,
-                location2 = 3,
+                location1 = routes[1].from,
+                location2 = routes[1].to,
                 myRecord = record,
                 //enemyRecord = enemyRecord,
                 modifier = modifier
@@ -129,7 +119,7 @@ class TinyMap : BattleMap() {
 
             Image(
                 painter = painterResource(id = R.drawable.route),
-                contentDescription = "Route between location 0 and 2",
+                contentDescription = "Route between location ${routes[2].from} and ${routes[2].to}",
                 modifier = modifier
                     .rotate(40f)
                     .constrainAs(route2) {
@@ -143,8 +133,8 @@ class TinyMap : BattleMap() {
 
             MovementRecordOnLine(
                 battleModel = battleModel,
-                location1 = 0,
-                location2 = 2,
+                location1 = routes[2].from,
+                location2 = routes[2].to,
                 myRecord = record,
                 //enemyRecord = enemyRecord,
                 modifier = modifier
@@ -157,7 +147,7 @@ class TinyMap : BattleMap() {
 
             Image(
                 painter = painterResource(id = R.drawable.route),
-                contentDescription = "Route between location 1 and 4",
+                contentDescription = "Route between location ${routes[3].from} and ${routes[3].to}",
                 modifier = modifier
                     .constrainAs(route3) {
                         start.linkTo(middleLeftVerticalGuideline)
@@ -170,8 +160,8 @@ class TinyMap : BattleMap() {
 
             MovementRecordOnLine(
                 battleModel = battleModel,
-                location1 = 1,
-                location2 = 4,
+                location1 = routes[3].from,
+                location2 = routes[3].to,
                 myRecord = record,
                 //enemyRecord = enemyRecord,
                 modifier = modifier
@@ -184,7 +174,7 @@ class TinyMap : BattleMap() {
 
             Image(
                 painter = painterResource(id = R.drawable.route),
-                contentDescription = "Route between location 1 and 5",
+                contentDescription = "Route between location ${routes[4].from} and ${routes[4].to}",
                 modifier = modifier
                     .rotate(25f)
                     .constrainAs(route4) {
@@ -198,8 +188,8 @@ class TinyMap : BattleMap() {
 
             MovementRecordOnLine(
                 battleModel = battleModel,
-                location1 = 1,
-                location2 = 5,
+                location1 = routes[4].from,
+                location2 = routes[4].to,
                 myRecord = record,
                 //enemyRecord = enemyRecord,
                 modifier = modifier
@@ -212,7 +202,7 @@ class TinyMap : BattleMap() {
 
             Image(
                 painter = painterResource(id = R.drawable.route),
-                contentDescription = "Route between location 3 and 4",
+                contentDescription = "Route between location ${routes[5].from} and ${routes[5].to}",
                 modifier = modifier
                     .rotate(-25f)
                     .constrainAs(route5) {
@@ -226,8 +216,8 @@ class TinyMap : BattleMap() {
 
             MovementRecordOnLine(
                 battleModel = battleModel,
-                location1 = 3,
-                location2 = 4,
+                location1 = routes[5].from,
+                location2 = routes[5].to,
                 myRecord = record,
                 //enemyRecord = enemyRecord,
                 modifier = modifier
@@ -240,7 +230,7 @@ class TinyMap : BattleMap() {
 
             Image(
                 painter = painterResource(id = R.drawable.route),
-                contentDescription = "Route between location 3 and 6",
+                contentDescription = "Route between location ${routes[6].from} and ${routes[6].to}",
                 modifier = modifier
                     .rotate(25f)
                     .constrainAs(route6) {
@@ -254,8 +244,8 @@ class TinyMap : BattleMap() {
 
             MovementRecordOnLine(
                 battleModel = battleModel,
-                location1 = 3,
-                location2 = 6,
+                location1 = routes[6].from,
+                location2 = routes[6].to,
                 myRecord = record,
                 //enemyRecord = enemyRecord,
                 modifier = modifier
@@ -268,7 +258,7 @@ class TinyMap : BattleMap() {
 
             Image(
                 painter = painterResource(id = R.drawable.route),
-                contentDescription = "Route between location 2 and 6",
+                contentDescription = "Route between location ${routes[7].from} and ${routes[7].to}",
                 modifier = modifier
                     .constrainAs(route7) {
                         start.linkTo(field2.end)
@@ -281,8 +271,8 @@ class TinyMap : BattleMap() {
 
             MovementRecordOnLine(
                 battleModel = battleModel,
-                location1 = 2,
-                location2 = 6,
+                location1 = routes[7].from,
+                location2 = routes[7].to,
                 myRecord = record,
                 //enemyRecord = enemyRecord,
                 modifier = modifier
@@ -295,7 +285,7 @@ class TinyMap : BattleMap() {
 
             Image(
                 painter = painterResource(id = R.drawable.route),
-                contentDescription = "Route between location 2 and 5",
+                contentDescription = "Route between location ${routes[8].from} and ${routes[8].to}",
                 modifier = modifier
                     .rotate(-25f)
                     .constrainAs(route8) {
@@ -309,8 +299,8 @@ class TinyMap : BattleMap() {
 
             MovementRecordOnLine(
                 battleModel = battleModel,
-                location1 = 2,
-                location2 = 5,
+                location1 = routes[8].from,
+                location2 = routes[8].to,
                 myRecord = record,
                 //enemyRecord = enemyRecord,
                 modifier = modifier
@@ -323,7 +313,7 @@ class TinyMap : BattleMap() {
 
             Image(
                 painter = painterResource(id = R.drawable.route),
-                contentDescription = "Route between location 7 and 4",
+                contentDescription = "Route between location ${routes[9].from} and ${routes[9].to}",
                 modifier = modifier
                     .rotate(40f)
                     .constrainAs(route9) {
@@ -337,8 +327,8 @@ class TinyMap : BattleMap() {
 
             MovementRecordOnLine(
                 battleModel = battleModel,
-                location1 = 7,
-                location2 = 4,
+                location1 = routes[9].from,
+                location2 = routes[9].to,
                 myRecord = record,
                 //enemyRecord = enemyRecord,
                 modifier = modifier
@@ -351,7 +341,7 @@ class TinyMap : BattleMap() {
 
             Image(
                 painter = painterResource(id = R.drawable.route),
-                contentDescription = "Route between location 7 and 5",
+                contentDescription = "Route between location ${routes[10].from} and ${routes[10].to}",
                 modifier = modifier
                     .constrainAs(route10) {
                         start.linkTo(field5.end)
@@ -364,8 +354,8 @@ class TinyMap : BattleMap() {
 
             MovementRecordOnLine(
                 battleModel = battleModel,
-                location1 = 7,
-                location2 = 5,
+                location1 = routes[10].from,
+                location2 = routes[10].to,
                 myRecord = record,
                 //enemyRecord = enemyRecord,
                 modifier = modifier
@@ -378,7 +368,7 @@ class TinyMap : BattleMap() {
 
             Image(
                 painter = painterResource(id = R.drawable.route),
-                contentDescription = "Route between location 7 and 6",
+                contentDescription = "Route between location ${routes[11].from} and ${routes[11].to}",
                 modifier = modifier
                     .rotate(-40f)
                     .constrainAs(route11) {
@@ -392,8 +382,8 @@ class TinyMap : BattleMap() {
 
             MovementRecordOnLine(
                 battleModel = battleModel,
-                location1 = 7,
-                location2 = 6,
+                location1 = routes[11].from,
+                location2 = routes[11].to,
                 myRecord = record,
                 //enemyRecord = enemyRecord,
                 modifier = modifier
@@ -406,13 +396,13 @@ class TinyMap : BattleMap() {
 
             MapBox(
                 battleModel = battleModel,
-                location = 0,
+                location = nodes[0].id,
                 modifier = Modifier
                     .constrainAs(field0) {
-                        start.linkTo(startGuideline)
-                        top.linkTo(centerHorizontalGuideline)
-                        end.linkTo(startGuideline)
-                        bottom.linkTo(centerHorizontalGuideline)
+                        start.linkTo(xGuides[0])
+                        top.linkTo(yGuides[0])
+                        end.linkTo(xGuides[0])
+                        bottom.linkTo(yGuides[0])
                     },
                 locationList = locationList,
                 planetImage = R.drawable.blue_planet
@@ -420,13 +410,13 @@ class TinyMap : BattleMap() {
 
             MapBox(
                 battleModel = battleModel,
-                location = 1,
+                location = nodes[1].id,
                 modifier = modifier
                     .constrainAs(field1) {
-                        start.linkTo(middleLeftVerticalGuideline)
-                        top.linkTo(topGuideline)
-                        end.linkTo(middleLeftVerticalGuideline)
-                        bottom.linkTo(topGuideline)
+                        start.linkTo(xGuides[1])
+                        top.linkTo(yGuides[1])
+                        end.linkTo(xGuides[1])
+                        bottom.linkTo(yGuides[1])
                     },
                 locationList = locationList,
                 planetImage = R.drawable.yellow_planet
@@ -434,13 +424,13 @@ class TinyMap : BattleMap() {
 
             MapBox(
                 battleModel = battleModel,
-                location = 2,
+                location = nodes[2].id,
                 modifier = modifier
                     .constrainAs(field2) {
-                        start.linkTo(middleLeftVerticalGuideline)
-                        top.linkTo(bottomGuideline)
-                        end.linkTo(middleLeftVerticalGuideline)
-                        bottom.linkTo(bottomGuideline)
+                        start.linkTo(xGuides[2])
+                        top.linkTo(yGuides[2])
+                        end.linkTo(xGuides[2])
+                        bottom.linkTo(yGuides[2])
                     },
                 locationList = locationList,
                 planetImage = R.drawable.yellow_planet
@@ -448,13 +438,13 @@ class TinyMap : BattleMap() {
 
             MapBox(
                 battleModel = battleModel,
-                location = 3,
+                location = nodes[3].id,
                 modifier = modifier
                     .constrainAs(field3) {
-                        start.linkTo(centerLeftVerticalGuideline)
-                        top.linkTo(centerHorizontalGuideline)
-                        end.linkTo(centerLeftVerticalGuideline)
-                        bottom.linkTo(centerHorizontalGuideline)
+                        start.linkTo(xGuides[3])
+                        top.linkTo(yGuides[3])
+                        end.linkTo(xGuides[3])
+                        bottom.linkTo(yGuides[3])
                     },
                 locationList = locationList,
                 planetImage = R.drawable.yellow_planet
@@ -462,13 +452,13 @@ class TinyMap : BattleMap() {
 
             MapBox(
                 battleModel = battleModel,
-                location = 4,
+                location = nodes[4].id,
                 modifier = modifier
                     .constrainAs(field4) {
-                        start.linkTo(middleRightVerticalGuideline)
-                        top.linkTo(topGuideline)
-                        end.linkTo(middleRightVerticalGuideline)
-                        bottom.linkTo(topGuideline)
+                        start.linkTo(xGuides[4])
+                        top.linkTo(yGuides[4])
+                        end.linkTo(xGuides[4])
+                        bottom.linkTo(yGuides[4])
                     },
                 locationList = locationList,
                 planetImage = R.drawable.yellow_planet
@@ -476,13 +466,13 @@ class TinyMap : BattleMap() {
 
             MapBox(
                 battleModel = battleModel,
-                location = 5,
+                location = nodes[5].id,
                 modifier = modifier
                     .constrainAs(field5) {
-                        start.linkTo(centerRightVerticalGuideline)
-                        top.linkTo(centerHorizontalGuideline)
-                        end.linkTo(centerRightVerticalGuideline)
-                        bottom.linkTo(centerHorizontalGuideline)
+                        start.linkTo(xGuides[5])
+                        top.linkTo(yGuides[5])
+                        end.linkTo(xGuides[5])
+                        bottom.linkTo(yGuides[5])
                     },
                 locationList = locationList,
                 planetImage = R.drawable.yellow_planet
@@ -490,13 +480,13 @@ class TinyMap : BattleMap() {
 
             MapBox(
                 battleModel = battleModel,
-                location = 6,
+                location = nodes[6].id,
                 modifier = modifier
                     .constrainAs(field6) {
-                        start.linkTo(middleRightVerticalGuideline)
-                        top.linkTo(bottomGuideline)
-                        end.linkTo(middleRightVerticalGuideline)
-                        bottom.linkTo(bottomGuideline)
+                        start.linkTo(xGuides[6])
+                        top.linkTo(yGuides[6])
+                        end.linkTo(xGuides[6])
+                        bottom.linkTo(yGuides[6])
                     },
                 locationList = locationList,
                 planetImage = R.drawable.yellow_planet
@@ -504,13 +494,13 @@ class TinyMap : BattleMap() {
 
             MapBox(
                 battleModel = battleModel,
-                location = 7,
+                location = nodes[7].id,
                 modifier = modifier
                     .constrainAs(field7) {
-                        start.linkTo(endGuideline)
-                        top.linkTo(centerHorizontalGuideline)
-                        end.linkTo(endGuideline)
-                        bottom.linkTo(centerHorizontalGuideline)
+                        start.linkTo(xGuides[7])
+                        top.linkTo(yGuides[7])
+                        end.linkTo(xGuides[7])
+                        bottom.linkTo(yGuides[7])
                     },
                 locationList = locationList,
                 planetImage = R.drawable.red_planet
