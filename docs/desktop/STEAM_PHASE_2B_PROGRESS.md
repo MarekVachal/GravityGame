@@ -1,0 +1,34 @@
+# Steam Phase 2B progress
+
+## 2B.0 complete
+
+Reference branch `feature/steam-desktop` at `99a8c066edd994be873e80b2ace4f37e0e1b59c8`. The worktree was clean before preparation.
+
+Reviewed the Phase 2A plan, progress and acceptance report, the port progress, and the engine's direct combat, AI and coordinator dependencies. The Phase 2A shared inventory and topology are in place. The final Phase 2A commit adds the desktop demo and validation documents, with no change to the previously validated Android/shared sources. The Phase 2A report records the full per-seed match, artifact inspection, packaged JVM smoke and eventual emulator activity display. Hands-on Android battle/resize checks, clean Windows VM, live Firebase and minified release remain NOT RUN.
+
+| Executed fast baseline | Result |
+|---|---|
+| `:app:testDebugUnitTest --rerun` | 94 passed, 2 opt-in batches skipped, 0 failures |
+| `:shared:desktopTest --rerun` | 18 passed, 0 skips or failures |
+| `:shared:testAndroidHostTest --rerun` | 18 passed, 0 skips or failures |
+
+The tasks ran through Android Studio Gradle in offline mode. The [tracked exact-ID CSV](reference/phase-2a0-e6538f5-exact-1000-1999.csv) matches the file at the Phase 2A acceptance base revision and contains 1,000 data rows spanning seeds 1000–1999. Its recorded outcomes are 306 P1 wins, 284 P2 wins, 385 draws and 25 turn-limit exits. Phase 2A already compared the same configuration per seed, so 2B.0 reuses it and did not rerun the expanded simulation, coverage or packaging.
+
+**Open issues.** The engine directly calls two app-owned AI functions and carries Android Hilt annotations. The dependency order and separate boundary slices are in the [Phase 2B plan](STEAM_PHASE_2B_PLAN.md). No gameplay discrepancy is open from the executed baseline. Production files were untouched.
+
+**Next step.** 2B.1, move CalculateBattle and its private encounter helpers to commonMain and move pure combat oracle cases to commonTest.
+
+## 2B.1 complete — shared combat
+
+Moved `CalculateBattle.kt` verbatim from Android to shared/commonMain, including `EncounterFleet` and all private helpers. The package and both production callers are unchanged. Moved the nine pure `CombatOracleTest` cases to commonTest using `kotlin.test`. The draw and ownership case still exercises both Android engine perspectives.
+
+| Offline Gradle validation | Observed result |
+|---|---|
+| `:app:assembleDebug :app:testDebugUnitTest --rerun :shared:desktopTest --rerun :shared:testAndroidHostTest --rerun --offline` | Debug assembly passed. Android had 85 passes and 2 opt-in skips, including passes for all 1 engine oracle, 9 battle rules and 4 battle engine cases. Shared desktop and Android host each passed all 27 tests, including the 9 pure combat cases. |
+| `:app:testDebugUnitTest --rerun --tests com.marks2games.gravitygame.battle_game.domain.ExpandedBattleSimulationTest -PbattleSeed=1000 -PbattleScenarios=1000 -PbattleExactIds=true --offline` | Expanded exact-ID batch passed, with zero skips, violations, substitutions or watchdog exits. |
+
+Compared the generated `app/build/reports/battle-simulation/master/exact/expanded.csv` with the [tracked 2A.0 reference](reference/phase-2a0-e6538f5-exact-1000-1999.csv) by seed. Each file contained exactly one row for every seed from 1000 through 1999. All 18 deterministic columns matched for every seed, excluding only `elapsedMs`. The run recorded 306 P1 wins, 284 P2 wins, 385 draws and 25 turn-limit exits, with 3,726 turns, 19,961 actions and 2,016/1,982 P1/P2 casualties.
+
+**Remaining limitations.** Both shared test targets run on the JVM. The Android engine still owns battle orchestration and final ownership. The separate legacy-size opt-in batch was not run for this slice.
+
+**Next step.** 2B.2a, extract route legality into shared movement rules.
