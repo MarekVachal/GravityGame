@@ -78,3 +78,17 @@ The full Android run included all 4 BattleEngineTest, 11 BattleCommandRegression
 **Limitations.** Expanded exact-ID replay and the 2A.0 archive comparison were NOT RUN. This checkpoint changed only a test and documentation, so the plan’s production extraction or boundary-change replay condition did not apply. The legacy-size batch and on-device gameplay checks were also NOT RUN.
 
 **Next step.** 2B.3b, validate opening redistribution and deployment retry.
+
+## 2B.3b complete — opening redistribution
+
+Verified the 2B.3a movement and undo checkpoint at `ca1197c` on `feature/steam-desktop`. The only code edits were assertions in the existing Android fleet identity tests. For both roles, `hasExceededBaseLimit` returned false at five and six ships, and redistribution succeeded with the snapshot intact. At seven and eleven ships, only the occupied original base reported overflow. The flag cleared after successful redistribution.
+
+| Offline Gradle command | Result |
+|---|---|
+| `:app:assembleDebug :app:testDebugUnitTest --rerun :shared:desktopTest --rerun :shared:testAndroidHostTest --rerun --offline` | Debug assembly passed. Android had 87 passes, 2 opt-in skips and 0 failures. Shared desktop and Android host each had 30 passes, 0 skips and 0 failures. |
+
+All six opening fixtures passed in the full Android run. Repeating seed 41 reproduced the same board for both roles at seven and eleven ships. The projected-capacity case checked friendly occupancy. The round-trip case started with all eleven ships at the original base, combined a manual move with seeded redistribution, and reconstructed the authority’s ordered ship IDs at each destination on the receiving client for both roles. An impossible opening preserved the full snapshot even when one assignment would fit. The coordinator stayed ready at turn zero after failure and accepted a corrected deployment on retry.
+
+**Limitations.** The expanded exact-ID replay and 2A.0 archive comparison were NOT RUN. This test-only checkpoint made no production extraction or boundary change. The legacy-size batch and on-device gameplay checks were also NOT RUN.
+
+**Next step.** 2B.4, extract and validate the battle result decision.

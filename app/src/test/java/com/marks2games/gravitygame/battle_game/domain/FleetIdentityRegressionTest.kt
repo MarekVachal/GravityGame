@@ -87,7 +87,8 @@ class FleetIdentityRegressionTest {
             engine.setMap(map.battlefield(), map.locationList)
             engine.createArmy(role, List(count) { Cruiser(-it - 1) })
             val before = engine.snapshot.value
-            engine.distributeStartingFleet(role, Random(41))
+            assertFalse(engine.hasExceededBaseLimit(role))
+            assertTrue(engine.distributeStartingFleet(role, Random(41)))
             assertEquals(before, engine.snapshot.value)
         }
     }
@@ -137,7 +138,10 @@ class FleetIdentityRegressionTest {
     private fun redistributed(role: Players, count: Int, seed: Int) = BattleEngine().run {
         setMap(map.battlefield(), map.locationList)
         createArmy(role, List(count) { Cruiser(-it - 1) })
-        distributeStartingFleet(role, Random(seed))
+        assertTrue(hasExceededBaseLimit(role))
+        assertFalse(hasExceededBaseLimit(if (role == p1) p2 else p1))
+        assertTrue(distributeStartingFleet(role, Random(seed)))
+        assertFalse(hasExceededBaseLimit(role))
         snapshot.value.locations
     }
 }
