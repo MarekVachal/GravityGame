@@ -26,8 +26,6 @@ import javax.inject.Inject
 // Both Android loss selectors offer the six integer thresholds 1 through 6.
 val battleLossRange = 1..6
 
-data class BattleLosses(val player: Int, val opponent: Int)
-
 internal fun List<Ship>.selectMovable(type: ShipType, count: Int): List<Ship> =
     filter { it.type == type && !it.hasMoved }.take(count)
 

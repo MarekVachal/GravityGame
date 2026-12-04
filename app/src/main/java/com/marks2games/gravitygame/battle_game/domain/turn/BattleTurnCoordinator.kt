@@ -37,22 +37,6 @@ interface BattleClock {
     fun restartTurn()
 }
 
-enum class BattleTurnPhase {
-    SETUP, READY, WAITING_FOR_OPPONENT, CALCULATING_AI, STARTING_NEXT_TURN, SYNC_ERROR, FINISHED
-}
-
-data class BattleTurnState(
-    val turn: Int = 0,
-    val phase: BattleTurnPhase = BattleTurnPhase.SETUP,
-    val deploymentRejections: Int = 0,
-    val timed: Boolean = false,
-    val endReason: EndOfGameType? = null,
-    val scored: Boolean = false,
-    val savingResult: Boolean = false,
-    val saveFailed: Boolean = false,
-    val aiDifficulty: AiDifficulty? = null,
-)
-
 class BattleTurnCoordinator @Inject constructor(
     private val engine: BattleEngine,
     private val playerData: SharedPlayerDataRepository,

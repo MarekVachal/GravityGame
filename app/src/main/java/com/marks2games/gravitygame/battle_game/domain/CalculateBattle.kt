@@ -6,13 +6,6 @@ import com.marks2games.gravitygame.core.data.model.Ship
 import com.marks2games.gravitygame.core.data.model.enum_class.ShipType
 import com.marks2games.gravitygame.core.data.model.mapOfShips
 
-data class BattleResolution(
-    val winner: Players,
-    val location: Location,
-    val myLosses: Map<ShipType, Int>,
-    val enemyLosses: Map<ShipType, Int>,
-)
-
 fun calculateBattle(location: Location, player: Players, opponent: Players): BattleResolution {
     val mine = EncounterFleet(location.myShipList)
     val theirs = EncounterFleet(location.enemyShipList)

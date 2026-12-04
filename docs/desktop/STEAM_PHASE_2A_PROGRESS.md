@@ -87,3 +87,23 @@ Moved the fixed topology assertions from the Android BattleRulesRegressionTest i
 **Directed routes verified.** Shared BattleMapRoute accepts `oneWay = true` for travel from its source to its destination. BattleMapNode derives ordered outgoing connections from incident routes. Tiny keeps all twelve routes bidirectional. Shared tests cover mixed directions and neighbor order. An Android command test verifies cruiser reachability, forward movement and atomic rejection of reverse movement. Debug assembled, Android recorded 91 passes and two opt-in skips, and both shared targets passed 12/12.
 
 Each test task was explicitly rerun. No open regression from this slice. Location and the Android BattleMap rendering contract remain in the app. **Next planned slice: 2A.3.1, move Location into commonMain.**
+
+## 2A.3 — location, fleet history and battle state
+
+Base revision `ddf26be08ea3d10e6726ecb89d4030aeffe842cf` on feature/steam-desktop. Each checkpoint uses `:app:assembleDebug :app:testDebugUnitTest :shared:desktopTest :shared:testAndroidHostTest` with the test tasks explicitly rerun.
+
+**2A.3.1 verified.** Moved `data/model/Location.kt` from A to S with the same package and contents. Added common coverage for the two fleet perspectives, movement flags, ordered connections, copy defaults and capacity boundaries. Debug assembled, Android recorded 91 passes and two opt-in skips, and both shared targets passed 13/13.
+
+**2A.3.2 verified.** Moved `data/model/MovementRecord.kt` from A to S, including FleetMove. Common tests cover ordered persistent IDs, movement flags, remote history, default previousLoss and explicit null after a superseding threshold edit. Android undo and fleet identity regressions ran with the normal suite. Debug assembled, Android recorded 91 passes and two opt-in skips, and both shared targets passed 14/14.
+
+**2A.3.3 verified.** Moved BattleSnapshot in `data/model/LocationList.kt` from A to S. Extracted only the data declarations BattleLosses and BattleResolution from the Android engine and combat files into `S/battle_game/domain/BattleLosses.kt` and `S/battle_game/domain/BattleResolution.kt` (paths use the plan's S root). Common tests exercise empty/populated snapshots, copied ownership, ordered survivors, local/remote loss totals and independent thresholds. Debug assembled, Android recorded 91 passes and two opt-in skips, and both shared targets passed 15/15.
+
+**2A.3.4 verified.** Extracted BattleTurnPhase and BattleTurnState from the Android coordinator into `S/battle_game/domain/turn/BattleTurnState.kt`. Shared coverage checks turn zero, SETUP, flags, nullable fields and independent copies. The existing identity, ownership, snapshot publication and phase-transition fixtures exercise the Android engine or coordinator and were retained there. Portable model contract coverage is in `T/battle_game/data/model/LocationTest.kt`, `T/battle_game/data/model/MovementRecordTest.kt`, `T/battle_game/domain/BattleSnapshotTest.kt` and `T/battle_game/domain/turn/BattleTurnStateTest.kt`.
+
+| Final worktree validation | Observed result |
+|---|---|
+| Android debug assembly and full debug unit suite | Debug assembled. 91 passed, 0 failed, two opt-in simulations skipped. |
+| Shared desktop JVM and Android host | 16 passed on each target, 0 failed or skipped. |
+| Separate Android regression run | 48 passed, 0 failed or skipped. Included FleetIdentityRegressionTest, BattleEngineTest, BattleRulesRegressionTest, BattleCommandRegressionTest, CombatOracleTest, BattleTurnCoordinatorTest, CoordinatorTerminalRegressionTest, TurnTimerRegressionTest. |
+
+The targeted run includes exact ordered fleet IDs on undo and remote reconstruction, ownership on mutual destruction, initial 11-ship concentration, and fixed loss budgets of six on both sides at both original bases. Source comparison against the starting revision confirmed that each relocated model retained its declaration and the only edits to engine, combat and coordinator files removed those declarations. All four slices are complete. **Next planned step: 2A.4, movement command and deployment models.**
