@@ -30,7 +30,7 @@ The baseline command was submitted before the edits. Android Studio delayed star
 
 ## Validation results
 
-The final Studio Gradle run passed Android debug assembly, both shared targets, and Windows image creation. The normal Android suite discovered **81 cases**, with **79 passed, 2 opt-in skips and 0 failures**. Phase 1B had 57 passed and one opt-in skip. Phase 1C adds 22 passing fast cases and one opt-in simulation case. The coverage run repeated the same 79 passes. Its XML suite times total 10.171 seconds, including 0.291 seconds across the four new fast suites. The expanded simulation ran one test with 0 failures and 0 skips. 
+The final Studio Gradle run passed Android debug assembly, both shared targets, and Windows image creation. The normal Android suite discovered **81 cases**, with **79 passed, 2 opt-in skips and 0 failures**. Phase 1B had 57 passed and one opt-in skip. Phase 1C adds 22 passing fast cases and one opt-in simulation case. The coverage run repeated the same 79 passes. Its XML suite times total 10.171 seconds, including 0.291 seconds across the four new fast suites. The expanded simulation ran one test with 0 failures and 0 skips.
 
 ### JaCoCo comparison
 

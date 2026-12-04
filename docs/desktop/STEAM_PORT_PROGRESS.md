@@ -111,7 +111,7 @@ The mirrored Warper result and local capacity overflow are reproduced and priori
 
 ## Integration of approved master battle corrections
 
-Feature parent `ea600c5` and incoming master `b4f2b14` share the earlier Phase 1B/1C fixtures. The existing merge was started with `--no-ff --no-commit`.
+Feature parent `ea600c5` and incoming master `b4f2b14` share the earlier Phase 1B/1C fixtures. The existing merge was started with `--no-ff --no-commit`. During validation HEAD advanced externally to merge commit `e6538f5` with these two parents. The final validation notes were staged separately.
 
 | Overlap | Integration decision |
 |---|---|
@@ -126,3 +126,22 @@ The incoming merge had also staged 818 generated files under `desktopApp/build/`
 Other incoming Android files include BattleGameRepository.kt, MovementRecord.kt, CalculateBattle.kt, ToSimplifiedMove.kt, AiMovement.kt, BattleTurnCoordinator.kt, ArmyDialog.kt, BattleMapScreen.kt, BattleViewModel.kt, LocationInfoDialog.kt and values/strings.xml. BattleCommandRegressionTest.kt supplies the new command fixtures and BattleTurnCoordinatorTest.kt adapts the existing mock. The shared GameType enum and parser remain in commonMain. The Android app and desktop launcher consume the same declaration. Root module configuration, desktop packaging and the original Phase 1 reports remain available.
 
 The opening fleet may exceed its base's normal capacity before the first turn is submitted. The coordinator tries redistribution at submission, including timer submission. Failure preserves the editable deployment. Both original base IDs enforce a loss budget of six on both sides. BattleCommandRegressionTest exercises those rules from both player roles. CoordinatorTerminalRegressionTest covers rejection and a successful retry.
+
+### Integration validation
+
+Android debug assembly succeeded. The full Android suite reported 92 tests, with 90 passed, zero failed and two opt-in batches skipped. Both shared targets passed all three tests each. The Windows distributable built successfully. Inspect-DesktopImage.ps1 passed with 192 files, 48 archives, 10,147 archive entries, one Skiko DLL and zero flagged paths or credential markers. The inspection used the documented process-scoped RemoteSigned invocation.
+
+Each opt-in simulation ran separately and passed. Each CSV was compared by seed with its corrected master reference, including fleet IDs, ordered final board, result, moves, turns, casualties and violation fields. All 2,200 rows matched after excluding elapsed milliseconds.
+
+| Seeds and adapter | P1 wins | P2 wins | Draws | Turn limit | P1/P2 casualties | Actions | ID substitutions |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 1000–1099, type/count | 16 | 7 | 77 | 0 | 188/188 | 1500 | 0 |
+| 1000–1099, exact IDs | 16 | 7 | 77 | 0 | 188/188 | 1500 | 0 |
+| 1000–1999, type/count | 305 | 284 | 385 | 26 | 2016/1980 | 19978 | 1282 |
+| 1000–1999, exact IDs | 306 | 284 | 385 | 25 | 2016/1982 | 19961 | 0 |
+
+All batches reported zero invalid deployments, invariant failures and watchdog timeouts. The 1,282 substitutions reproduce the historical adapter's type/count behavior. The exact adapter preserved every selected ID.
+
+Git comparison of the resolved app/src tree against master showed one path difference, the Android copy of GameType relocated to commonMain. The resolved module sources and root build configuration matched the feature parent. The merge also incorporates master's removal of the empty LegacyBattleHistory.kt placeholder and the five files in docs/testing. A trailing space was removed from each of BATTLE_TESTING_STRATEGY.md and BATTLE_PHASE_1C_REPORT.md during the whitespace check. Historical results and prose were retained.
+
+Mixed-version online play remains a rollout risk because existing rooms carry no battle rules version. Validation covered the Android engine, shared model targets and packaged desktop image. Live two-client settlement, a new packaged-launcher playthrough and desktop battle gameplay were outside this integration. The [master corrections report](../testing/BATTLE_CORRECTIONS_REPORT.md) records the release considerations.

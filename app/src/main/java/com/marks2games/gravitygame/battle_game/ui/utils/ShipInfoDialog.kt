@@ -15,7 +15,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.marks2games.gravitygame.R
 import com.marks2games.gravitygame.core.data.model.enum_class.ShipType
+import com.marks2games.gravitygame.core.data.model.descriptionId
 import com.marks2games.gravitygame.core.data.model.mapOfShips
+import com.marks2games.gravitygame.core.data.model.nameId
 
 @Composable
 fun ShipInfoDialog(

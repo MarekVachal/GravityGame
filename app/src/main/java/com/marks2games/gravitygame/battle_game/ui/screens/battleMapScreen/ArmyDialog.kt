@@ -44,6 +44,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.marks2games.gravitygame.R
 import com.marks2games.gravitygame.core.data.model.enum_class.ShipType
 import com.marks2games.gravitygame.core.data.model.mapOfShips
+import com.marks2games.gravitygame.core.data.model.nameId
 import com.marks2games.gravitygame.battle_game.data.model.enum_class.Tasks
 import com.marks2games.gravitygame.battle_game.ui.tutorial.TutorialDialog
 import com.marks2games.gravitygame.battle_game.ui.tutorial.TutorialViewModel

@@ -69,6 +69,7 @@ import com.marks2games.gravitygame.building_game.ui.viewmodel.PlanetViewModel
 import com.marks2games.gravitygame.building_game.ui.viewmodel.ProductionPreview
 import java.text.NumberFormat
 import com.marks2games.gravitygame.core.data.model.enum_class.ShipType
+import com.marks2games.gravitygame.core.data.model.enum_class.nameNominative
 import com.marks2games.gravitygame.core.ui.utils.NumberInputField
 import com.marks2games.gravitygame.ui.theme.ConsoleAlertDialog
 import kotlin.reflect.KClass

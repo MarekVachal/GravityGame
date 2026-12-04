@@ -34,6 +34,7 @@ import com.marks2games.gravitygame.R
 import com.marks2games.gravitygame.battle_game.data.model.Location
 import com.marks2games.gravitygame.core.data.model.enum_class.ShipType
 import com.marks2games.gravitygame.core.data.model.mapOfShips
+import com.marks2games.gravitygame.core.data.model.nameId
 import com.marks2games.gravitygame.battle_game.ui.screens.battleMapScreen.BattleViewModel
 import com.marks2games.gravitygame.battle_game.ui.screens.battleMapScreen.MovementUiState
 

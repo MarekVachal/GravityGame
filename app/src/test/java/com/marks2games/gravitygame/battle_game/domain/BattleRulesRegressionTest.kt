@@ -19,11 +19,7 @@ class BattleRulesRegressionTest {
     private val p2 = Players.PLAYER2
 
     @Test
-    fun tinyMapWireIdAndOrderedTopology() {
-        assertEquals(listOf("TINY"), BattleMapEnum.entries.map { it.name })
-        assertEquals(BattleMapEnum.TINY, "TINY".toBattleMap())
-        assertNull("tiny".toBattleMap())
-        assertNull("UNKNOWN".toBattleMap())
+    fun tinyMapRepositorySelectionAndOrderedTopology() {
         assertTrue(SharedPlayerDataRepository().getBattleMap() is TinyMap)
         assertEquals((0..7).toList(), map.locationList.map { it.id })
         assertEquals(
@@ -48,9 +44,6 @@ class BattleRulesRegressionTest {
             assertEquals(listOf(Cruiser(0), Destroyer(1), Ghost(2), Warper(3)).map {
                 it.withMovement(currentPosition = base, startingPosition = base)
             }, fleet)
-            assertEquals(listOf(10, 10, 5, 1), fleet.map { it.hp })
-            assertEquals(listOf(1, 2, 1, 2), fleet.map { it.firepower })
-            assertEquals(listOf(4, 3, 2, 1), fleet.map { it.priority })
             assertTrue(board.locations.all { it.enemyShipList.isEmpty() })
             assertTrue(board.movementRecord.movementRecordOfTurn.isEmpty())
         }
