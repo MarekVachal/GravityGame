@@ -124,3 +124,22 @@ Base revision `6e7886574d68c4ffce859f17827d5fbc193e4148` on feature/steam-deskto
 | Expanded exact-ID replay, seeds 1000–1999 | 1/1 batch passed. All 1,000 deterministic CSV rows matched the [2A.0 reference](reference/phase-2a0-e6538f5-exact-1000-1999.csv), with elapsedMs excluded. 306 P1 wins, 284 P2 wins, 385 draws and 25 turn-limit exits. Zero ID substitutions, violations or watchdog exits. |
 
 Validation used Android Studio Gradle with explicit test reruns. The repository retains Firebase SDK I/O. Engine and coordinator retain command validation, type/count selection, deployment application and undo. Wire compatibility was exercised offline in debug and release retention rules were inspected. A minified release build and live network exchange were outside this run. **Next planned step: 2A.5, desktop demonstration.**
+
+## 2A.5 — packaged desktop demonstration
+
+Base revision `12dd69666369d6d15a96a206730ab6b2d0e70ccf` on `feature/steam-desktop`. Extended `desktopApp/src/main/kotlin/com/marks2games/gravitygame/desktop/Main.kt` to read TinyMapTopology, Battlefield and the shared ship catalog directly. The sample supplies two persistent cruiser IDs to a BattleSnapshot and displays the output of the production deployment projection. The window uses local model data throughout.
+
+| Check | Observed result |
+|---|---|
+| Offline Windows wrapper build | `:app:assembleDebug :app:testDebugUnitTest --rerun :shared:desktopTest --rerun :shared:testAndroidHostTest --rerun :desktopApp:createDistributable --offline` succeeded. Android recorded 94 passes and two opt-in skips. Both shared targets passed 18/18. |
+| Desktop image inspection | `docs/desktop/Inspect-DesktopImage.ps1` exited 0. Inspected 192 files, 48 archives, 10,177 entries and one Skiko DLL. Zero flagged paths or credential markers. |
+| Packaged window | Launched `desktopApp/build/compose/binaries/main/app/GravityGame/GravityGame.exe`. Inspected the rendered window: Gravity Game, FREE/SCORED, map TINY, eight locations, bases 0 and 7, capacity 6, fleet limit 11 and 80 seconds. Ordered neighbors included 1 → 0, 5, 4. All four ship rows showed HP, firepower, priority and maintenance. The sample displayed cruiser IDs −12 and −41 in order, both moving 0 → 1. |
+| Bundled JVM and shutdown | With JAVA_HOME and JDK_HOME cleared and PATH limited to Windows System32, the window process loaded `runtime/bin/server/jvm.dll` from the generated image. The first probe captured the window but returned an empty child exit-code property. A second launch retained process handles across normal window closure and confirmed exit code 0 for both the window process and the launcher. |
+
+Phase 2A.5 is complete. **Next planned step: 2A.6, final regression validation.**
+
+## 2A.6 — final acceptance
+
+The full wrapper build passed, with 94 Android unit passes and two opt-in skips, 18 passes on each shared target, and a successful desktop distributable and artifact inspection. The 28 focused Android regressions and existing coverage report also passed. Both exact-ID batches ran separately. All 1,000 expanded seeds matched the preserved 2A.0 archive across deterministic fields, with zero ID substitutions or violations. The 100-seed harness matched its documented corrected totals. Windows loaded the packaged JVM and both processes exited normally. Android emulator: Offline APK installation and MainActivity display verified on retry. The activity wait command timed out, then ActivityTaskManager logged display at 21.199 s and the activity was confirmed top-resumed with a live process. The read-only emulator was stopped afterward.
+
+The shared inventory is complete. [Phase 2A acceptance report](STEAM_PHASE_2A_REPORT.md) records remaining platform dependencies, manual checks and proposed Phase 2B slices.
