@@ -64,3 +64,17 @@ Compared the generated expanded CSV by seed against the [tracked 2A.0 archive](r
 **Limitations.** Shared tests ran on desktop JVM and Android host. Separate legacy-size replay and on-device gameplay checks were NOT RUN for this slice.
 
 **Next step.** 2B.3a, verify local movement and undo contracts in the Android engine.
+
+## 2B.3a complete — local movement and undo
+
+Verified the 2B.2b selection and loss-budget extraction at `3b97fc1` on `feature/steam-desktop`. Inspected the Android engine’s movement, threshold edit, undo and snapshot publication methods. The only code change was one Android regression test in `BattleCommandRegressionTest`. It moves ships to two destinations, edits the first destination’s threshold to five, then undoes both moves. The second destination recovers its previous threshold of two and the explicit edit to the first survives both undos.
+
+| Offline Gradle command | Result |
+|---|---|
+| `:app:assembleDebug :app:testDebugUnitTest --rerun :shared:desktopTest --rerun :shared:testAndroidHostTest --rerun --offline` | Debug assembly passed. Android had 87 passes, 2 opt-in skips and 0 failures. Shared desktop and Android host each had 30 passes, 0 skips and 0 failures. |
+
+The full Android run included all 4 BattleEngineTest, 11 BattleCommandRegressionTest and 6 FleetIdentityRegressionTest cases. The snapshot fixture verified earlier snapshots and movement records survived later moves and undo. The command and identity fixtures verified rejected moves preserved the snapshot, consecutive undos restored original fleet order and destination thresholds, and wire reconstruction preserved exact ship IDs.
+
+**Limitations.** Expanded exact-ID replay and the 2A.0 archive comparison were NOT RUN. This checkpoint changed only a test and documentation, so the plan’s production extraction or boundary-change replay condition did not apply. The legacy-size batch and on-device gameplay checks were also NOT RUN.
+
+**Next step.** 2B.3b, validate opening redistribution and deployment retry.

@@ -111,6 +111,25 @@ class BattleCommandRegressionTest {
     }
 
     @Test
+    fun editingOneDestinationKeepsTheOtherDestinationsUndoThreshold() {
+        val engine = board()
+        engine.createArmy(Players.PLAYER1, listOf(Warper(-1), Warper(-2)))
+        val warper = mapOf(ShipType.WARPER to 1)
+        assertTrue(engine.setAcceptableLoss(2, 2))
+        assertTrue(engine.moveFleet(0, 1, warper, 3))
+        assertTrue(engine.moveFleet(0, 2, warper, 4))
+        assertTrue(engine.setAcceptableLoss(1, 5))
+
+        engine.undoLastMove()
+        val afterFirstUndo = engine.snapshot.value
+        assertEquals(2, afterFirstUndo.locations[2].myAcceptableLost)
+        assertEquals(5, afterFirstUndo.locations[1].myAcceptableLost)
+
+        engine.undoLastMove()
+        assertEquals(5, engine.snapshot.value.locations[1].myAcceptableLost)
+    }
+
+    @Test
     fun baseBudgetsSurviveCommandsResetAndAi() = runBlocking {
         for (role in roles) {
             val opponent = roles.single { it != role }
