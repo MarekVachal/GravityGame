@@ -126,3 +126,18 @@ Compared the expanded CSV by seed against the [tracked 2A.0 archive](reference/p
 **Limitations.** The separate legacy-size batch and on-device gameplay checks were NOT RUN for this slice.
 
 **Next step.** 2B.5b, pass the suspend AI turn planner from the Android coordinator into the engine.
+
+## 2B.5b complete — AI turn planner
+
+Verified 2B.5a at `2c486c5` on `feature/steam-desktop`. The Android coordinator now supplies a suspend planner to `BattleEngine.playAiTurn`. Each callback invocation constructs a fresh `AiMovement`. The engine checks both roles before invoking the callback, then checks session activity after the planner returns and before projecting and atomically applying the ordered opponent deployment. Updated both direct Android test callers.
+
+| Offline Gradle command | Result |
+|---|---|
+| `:app:assembleDebug :app:testDebugUnitTest --rerun :shared:desktopTest --rerun :shared:testAndroidHostTest --rerun --offline` | Debug assembly passed. Android had 89 passes, 2 opt-in skips and 0 failures. Shared desktop and Android host each had 37 passes, 0 skips and 0 failures. |
+| `:app:testDebugUnitTest --rerun --tests com.marks2games.gravitygame.battle_game.domain.ExpandedBattleSimulationTest -PbattleSeed=1000 -PbattleScenarios=1000 -PbattleExactIds=true --offline` | Expanded exact-ID batch passed, 1 test, 0 skips or failures. |
+
+The full Android run included all 4 AI movement, 4 engine, 12 battle command and 6 coordinator terminal regression cases. All 18 deterministic fields matched the [tracked 2A.0 archive](reference/phase-2a0-e6538f5-exact-1000-1999.csv) for each of the 1,000 seeds from 1000 through 1999, excluding only `elapsedMs`. The outcomes remained 306 P1 wins, 284 P2 wins, 385 draws and 25 turn-limit exits, with zero violations or ID substitutions.
+
+**Limitations.** The separate legacy-size batch and on-device gameplay checks were NOT RUN.
+
+**Next step.** 2B.5c, move Android injection into a ViewModel-scoped Hilt provider.

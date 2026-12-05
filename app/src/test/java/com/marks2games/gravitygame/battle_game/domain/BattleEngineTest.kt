@@ -5,6 +5,7 @@ import com.marks2games.gravitygame.battle_game.data.model.Location
 import com.marks2games.gravitygame.battle_game.data.model.enum_class.BattleResultEnum
 import com.marks2games.gravitygame.battle_game.data.model.enum_class.Players
 import com.marks2games.gravitygame.battle_game.domain.ai.AiDifficulty
+import com.marks2games.gravitygame.battle_game.domain.ai.AiMovement
 import com.marks2games.gravitygame.core.data.model.Cruiser
 import com.marks2games.gravitygame.core.data.model.Warper
 import com.marks2games.gravitygame.core.data.model.enum_class.ShipType
@@ -71,7 +72,7 @@ class BattleEngineTest {
         ))
         val initial = engine.snapshot.value
 
-        engine.playAiTurn(Players.PLAYER1, Players.PLAYER2, AiDifficulty.HARD)
+        engine.playAiTurn(Players.PLAYER1, Players.PLAYER2, AiDifficulty.HARD, AiMovement()::planTurn)
 
         val result = engine.snapshot.value
         assertEquals(0, result.locations[0].enemyShipList.single().currentPosition)

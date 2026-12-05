@@ -8,7 +8,6 @@ import com.marks2games.gravitygame.battle_game.data.model.enum_class.BattleResul
 import com.marks2games.gravitygame.battle_game.data.model.enum_class.Players
 import com.marks2games.gravitygame.battle_game.data.model.realtime_database.SimplifiedMove
 import com.marks2games.gravitygame.battle_game.domain.ai.AiDifficulty
-import com.marks2games.gravitygame.battle_game.domain.ai.AiMovement
 import com.marks2games.gravitygame.core.data.model.Cruiser
 import com.marks2games.gravitygame.core.data.model.Destroyer
 import com.marks2games.gravitygame.core.data.model.Ghost
@@ -293,9 +292,10 @@ class BattleEngine @Inject constructor() {
     }
 
     suspend fun playAiTurn(player: Players, opponent: Players, difficulty: AiDifficulty,
+        planner: suspend (List<Location>, Battlefield, Players, Players, AiDifficulty) -> List<Location>,
         stillActive: () -> Boolean = { true }): Boolean {
         if (player != localPlayer || opponent != this.opponent) return false
-        val updated = AiMovement().planTurn(locations, battlefield, player, opponent, difficulty)
+        val updated = planner(locations, battlefield, player, opponent, difficulty)
         if (!stillActive()) return false
         return applyDeployment(updated.opponentDeployment(), isSetup = false, local = false, recordAiMoves = true)
     }

@@ -3,6 +3,7 @@ package com.marks2games.gravitygame.battle_game.domain
 import com.marks2games.gravitygame.battle_game.data.model.Location
 import com.marks2games.gravitygame.battle_game.data.model.enum_class.Players
 import com.marks2games.gravitygame.battle_game.domain.ai.AiDifficulty
+import com.marks2games.gravitygame.battle_game.domain.ai.AiMovement
 import com.marks2games.gravitygame.battle_game.domain.ai.createAiArmy
 import com.marks2games.gravitygame.battle_game.ui.maps.TinyMap
 import com.marks2games.gravitygame.core.data.model.*
@@ -171,7 +172,7 @@ class BattleCommandRegressionTest {
             assertBaseBudgets(engine)
             engine.undoLastMove()
             assertBaseBudgets(engine)
-            assertTrue(engine.playAiTurn(role, opponent, AiDifficulty.EASY))
+            assertTrue(engine.playAiTurn(role, opponent, AiDifficulty.EASY, AiMovement()::planTurn))
             assertBaseBudgets(engine)
             engine.resetEnemyAcceptableLoss()
             engine.prepareTurn()

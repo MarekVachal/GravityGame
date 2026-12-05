@@ -10,6 +10,7 @@ import com.marks2games.gravitygame.battle_game.domain.BattleHistoryRepository
 import com.marks2games.gravitygame.battle_game.domain.BattleResult
 import com.marks2games.gravitygame.battle_game.domain.BattleEngine
 import com.marks2games.gravitygame.battle_game.domain.ai.AiDifficulty
+import com.marks2games.gravitygame.battle_game.domain.ai.AiMovement
 import com.marks2games.gravitygame.battle_game.domain.ai.createAiArmy
 import com.marks2games.gravitygame.battle_game.data.model.enum_class.GameType
 import com.marks2games.gravitygame.battle_game.domain.ScoredBattleRepository
@@ -175,7 +176,14 @@ class BattleTurnCoordinator @Inject constructor(
                 return
             }
         } else {
-            if (!engine.playAiTurn(game.player, game.opponent, checkNotNull(game.aiDifficulty)) { isActive(game) }) failExchange(game)
+            val applied = engine.playAiTurn(
+                game.player, game.opponent, checkNotNull(game.aiDifficulty),
+                planner = { locations, battlefield, player, opponent, difficulty ->
+                    AiMovement().planTurn(locations, battlefield, player, opponent, difficulty)
+                },
+                stillActive = { isActive(game) },
+            )
+            if (!applied) failExchange(game)
         }
 
         if (!isActive(game)) return
