@@ -48,3 +48,26 @@ Compared `app/build/reports/battle-simulation/master/exact/expanded.csv` with th
 
 The separate legacy-size batch, Android device checks, desktop packaging and packaged smoke, and pre-migration planner fixture capture were **NOT RUN** in this slice. Next is **2C.2a**, capturing ordered deterministic outputs from the existing Android planner before moving it.
 
+## 2C.2a complete — Android planner reference
+
+Captured the Android planner on `feature/steam-desktop` at `f0b1cbc60e48d0bd40d8da84449941f96fc33b85` before moving production code. Two separate offline Gradle runs of `AiMovementTest` and `AiPlannerParityTest` each passed all five tests and produced identical reference text. A third run passed against the frozen Kotlin fixture. The 11 plans cover all difficulties, both player perspectives, an over-capacity opening, a directed tie with duplicate ship types, an empty fleet, Warper capture and defense, and hostile routes. The two consecutive Easy calls retain one RNG stream. Records include both ordered fleets, IDs and movement fields, ownership, loss budgets and the next random draw per sequence.
+
+## 2C.2b complete — shared planner
+
+Moved `AiMovement.kt` with its private planner and helpers from Android to the same package in shared/commonMain. Its Git blob matches the original (`2710f4a3ead78699196efed5ee5ac9c7d08ce8d9`). Android's coordinator supplies the shared suspend planner through the existing BattleEngine callback. The Android debug assembly passed. Before moving the tests, the fast Android suite passed 87 tests with two opt-in skips, and both shared targets passed 44 each.
+
+Ran `:app:testDebugUnitTest --rerun --tests com.marks2games.gravitygame.battle_game.domain.ExpandedBattleSimulationTest -PbattleSeed=1000 -PbattleScenarios=1000 -PbattleExactIds=true --offline`. One batch passed, zero skips. Compared the generated expanded CSV with the [tracked reference](reference/phase-2a0-e6538f5-exact-1000-1999.csv) by seed. Each file contained one row per seed from 1000 through 1999. All 18 deterministic fields matched for every seed, excluding only `elapsedMs`. The full comparison includes the planned 100-seed prefix. Results were 306 P1 wins, 284 P2 wins, 385 draws and 25 turn limits across 3,726 turns and 19,961 actions. P1/P2 casualties were 2,016/1,982. Invalid deployments, ID substitutions, watchdog timeouts and other violations were zero.
+
+### Final 2C.2 verification with common tests
+
+Moved the four existing movement tests and the frozen planner reference test to commonTest. Both targets use the existing coroutine-test catalog dependency and `runTest`. A fifth movement test cancels Easy during its first candidate expansion and checks that the next unit is never searched. The Android coordinator and platform integration suites remain in the app module.
+
+| Final offline check | Result |
+|---|---|
+| Android debug assembly | PASS |
+| Android fast unit tests | 82 passed, 2 opt-in batches skipped, 0 failures |
+| Shared desktop JVM tests | 50 passed, 0 skipped or failed |
+| Shared Android host tests | 50 passed, 0 skipped or failed |
+| Expanded exact-ID replay after relocating tests | 1 passed. All 1,000 records again matched the archive on all 18 deterministic fields. |
+
+Both shared test reports include the cancellation case and the same pre-migration planner reference. The shared-test parity work listed under 2C.3 in the plan was included in this requested migration. The separate legacy-size batch, Android device checks, desktop gameplay, packaging and packaged smoke were **NOT RUN**. The next planned implementation slice is the offline desktop demonstration.
