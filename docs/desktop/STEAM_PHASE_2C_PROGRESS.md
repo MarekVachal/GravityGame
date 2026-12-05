@@ -71,3 +71,28 @@ Moved the four existing movement tests and the frozen planner reference test to 
 | Expanded exact-ID replay after relocating tests | 1 passed. All 1,000 records again matched the archive on all 18 deterministic fields. |
 
 Both shared test reports include the cancellation case and the same pre-migration planner reference. The shared-test parity work listed under 2C.3 in the plan was included in this requested migration. The separate legacy-size batch, Android device checks, desktop gameplay, packaging and packaged smoke were **NOT RUN**. The next planned implementation slice is the offline desktop demonstration.
+
+## 2C.3 complete — shared AI regression parity
+
+Verified from `4bdd20f3afc150d996cc7d44d23560297ace2ee4` on `feature/steam-desktop`. Both shared targets passed the same 11 pre-migration planner records, covering all difficulties, ordered persistent IDs, empty and blocked movement, offensive and defensive play, and deterministic random consumption. Both also passed the existing search cancellation test.
+
+Added three complete AI-versus-AI fixtures from the [tracked pre-migration archive](reference/phase-2a0-e6538f5-exact-1000-1999.csv). Both sides retain their seeded planners across turns and plan from the same pre-deployment board. Each turn uses the production deployment projection and BattleEngine validation, checks the applied ship IDs in order, and resolves combat through the engine. Both targets matched the archived termination, turns, actions, casualties and normalized final board ownership and fleet order.
+
+| Seed | Opening | P1 / P2 difficulty | P1 result | Turns | Actions | P1 / P2 casualties |
+|---|---|---|---|---:|---:|---:|
+| 1001 | Pre-spread full fleets | Easy / Hard | Loss | 2 | 29 | 4 / 3 |
+| 1013 | Mixed fleets | Medium / Hard | Draw | 3 | 14 | 2 / 2 |
+| 1047 | Advanced Warper | Medium / Easy | Win | 2 | 11 | 1 / 1 |
+
+A separate test checks the exact seeded opponent fleet at map limit six, including its type order, persistent IDs and base positions. The real planner runs through `playAiTurn`. An inactive session leaves the snapshot intact. An active session commits the same seeded plan and records its ordered moves.
+
+| Offline Gradle check | Result |
+|---|---|
+| `:shared:desktopTest --rerun` | 54 passed |
+| `:shared:testAndroidHostTest --rerun` | 54 passed |
+| `:app:testDebugUnitTest --rerun` | 82 passed, 2 opt-in batches skipped |
+| Expanded Android exact-ID replay for seeds 1000–1999 | 1 passed, 0 skips |
+
+There were zero mismatches in the shared planner or battle fixtures. The expanded run matched all 18 deterministic CSV fields for all 1,000 seeds, excluding only `elapsedMs`. It recorded 306 P1 wins, 284 P2 wins, 385 draws and 25 turn limits, with zero ID substitutions, invalid deployments, watchdog timeouts or other violations.
+
+The full extended harness remains opt-in in the app module. Moving it to common code would require porting the Gradle property inputs, JVM file output and threaded watchdog. The portable suite exercises the bounded archive sample through shared game code. The separate legacy-size batch and device or packaged desktop checks were **NOT RUN**. The next planned slice is the offline desktop demonstration.
