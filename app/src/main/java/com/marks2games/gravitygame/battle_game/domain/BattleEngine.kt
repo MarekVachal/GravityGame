@@ -14,15 +14,12 @@ import com.marks2games.gravitygame.core.data.model.Ghost
 import com.marks2games.gravitygame.core.data.model.Ship
 import com.marks2games.gravitygame.core.data.model.Warper
 import com.marks2games.gravitygame.core.data.model.enum_class.ShipType
-import dagger.hilt.android.scopes.ViewModelScoped
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlin.random.Random
-import javax.inject.Inject
 
-@ViewModelScoped
-class BattleEngine @Inject constructor() {
+class BattleEngine {
     private val _snapshot = MutableStateFlow(BattleSnapshot())
     val snapshot = _snapshot.asStateFlow()
     private lateinit var battlefield: Battlefield

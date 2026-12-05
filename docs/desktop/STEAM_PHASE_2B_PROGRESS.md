@@ -141,3 +141,18 @@ The full Android run included all 4 AI movement, 4 engine, 12 battle command and
 **Limitations.** The separate legacy-size batch and on-device gameplay checks were NOT RUN.
 
 **Next step.** 2B.5c, move Android injection into a ViewModel-scoped Hilt provider.
+
+## 2B.5c complete — Android engine injection
+
+Verified 2B.5b at `af67b41` on `feature/steam-desktop`. Replaced the engine’s injection annotations with an Android `BattleEngineModule`. Its `@Provides @ViewModelScoped` binding is installed in `ViewModelComponent`, preserving one engine per ViewModel component for the ViewModel and coordinator. The engine remains in app with a plain no-argument constructor.
+
+| Offline Gradle command | Result |
+|---|---|
+| `:app:assembleDebug :app:testDebugUnitTest --rerun :shared:desktopTest --rerun :shared:testAndroidHostTest --rerun --offline` | Debug assembly and Hilt compilation passed. Android had 89 passes, 2 opt-in skips and 0 failures. Shared desktop and Android host each had 37 passes, 0 skips and 0 failures. |
+| `:app:testDebugUnitTest --rerun --tests com.marks2games.gravitygame.battle_game.domain.ExpandedBattleSimulationTest -PbattleSeed=1000 -PbattleScenarios=1000 -PbattleExactIds=true --offline` | Expanded exact-ID batch passed, 1 test, 0 skips or failures. |
+
+Compared each seed from 1000 through 1999 with the [tracked 2A.0 archive](reference/phase-2a0-e6538f5-exact-1000-1999.csv). All 18 deterministic fields matched in all 1,000 records, excluding only `elapsedMs`. The replay recorded 306 P1 wins, 284 P2 wins, 385 draws and 25 turn-limit exits, with zero violations or ID substitutions.
+
+**Limitations.** The separate legacy-size batch and on-device gameplay and injection checks were NOT RUN.
+
+**Next step.** 2B.5d, relocate BattleEngine into shared commonMain.
