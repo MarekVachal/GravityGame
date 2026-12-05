@@ -7,7 +7,9 @@ import com.marks2games.gravitygame.core.data.model.Ship
 import com.marks2games.gravitygame.core.data.model.Warper
 import kotlin.random.Random
 
-fun createAiArmy(shipLimitOnMap: Int): List<Ship>{
+fun createAiArmy(shipLimitOnMap: Int): List<Ship> = createAiArmy(shipLimitOnMap, Random.Default)
+
+fun createAiArmy(shipLimitOnMap: Int, random: Random): List<Ship> {
     val enemyArmy: MutableList<Ship> = mutableListOf(Warper(0))
     val maxUnits = shipLimitOnMap - 1
     var cruisers: Int
@@ -15,8 +17,8 @@ fun createAiArmy(shipLimitOnMap: Int): List<Ship>{
     var ghosts: Int
 
     do {
-        cruisers = Random.nextInt(1, maxUnits - 1)
-        destroyers = Random.nextInt(1, maxUnits - cruisers)
+        cruisers = random.nextInt(1, maxUnits - 1)
+        destroyers = random.nextInt(1, maxUnits - cruisers)
         ghosts = maxUnits - cruisers - destroyers
     } while (ghosts < 1)
 
