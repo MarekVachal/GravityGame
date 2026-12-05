@@ -156,3 +156,22 @@ Compared each seed from 1000 through 1999 with the [tracked 2A.0 archive](refere
 **Limitations.** The separate legacy-size batch and on-device gameplay and injection checks were NOT RUN.
 
 **Next step.** 2B.5d, relocate BattleEngine into shared commonMain.
+
+## 2B.5d complete — shared battle engine
+
+Verified the Android Hilt binding checkpoint at `2991f11` on `feature/steam-desktop`. Relocated `BattleEngine.kt` to shared/commonMain in the original package. Its only source changes are public visibility for `applyOpponentMove`, `applyDeployment`, `moveFleet` and `setAcceptableLoss` so existing app callers and tests can use them across the module boundary. `selectMovable` was already public in shared. Added catalog coroutines-core as a common API dependency because the engine exposes `StateFlow`. The ViewModel-scoped provider remains in Android.
+
+Moved three engine cases to commonTest using `kotlin.test`. They cover move and undo snapshot publication, dual-base capture and combat input immutability. The real AI case and Firebase and coordinator integration tests remain in Android.
+
+| Offline Gradle command | Result |
+|---|---|
+| `:app:assembleDebug :app:testDebugUnitTest --rerun :shared:desktopTest --rerun :shared:testAndroidHostTest --rerun --offline` | Debug assembly and Hilt compilation passed. Android had 86 passes, 2 opt-in skips and 0 failures. Shared desktop and Android host each had 40 passes, 0 skips and 0 failures. |
+| `:app:testDebugUnitTest --rerun --tests com.marks2games.gravitygame.battle_game.domain.ExpandedBattleSimulationTest -PbattleSeed=1000 -PbattleScenarios=1000 -PbattleExactIds=true --offline` | Expanded exact-ID batch passed, 1 test, 0 skips or failures. |
+
+The full Android run included all 12 command, 6 fleet identity, 10 battle rules, 4 AI movement, 2 turn coordinator and 6 coordinator terminal cases, plus the Android engine AI case. Both shared targets passed all three relocated cases.
+
+Compared all 1,000 seeds from 1000 through 1999 against the [tracked 2A.0 archive](reference/phase-2a0-e6538f5-exact-1000-1999.csv). All 18 deterministic fields matched for every seed, excluding only `elapsedMs`. Outcomes were 306 P1 wins, 284 P2 wins, 385 draws and 25 turn-limit exits, with zero violations or ID substitutions.
+
+**Limitations.** The separate legacy-size batch, on-device gameplay and injection checks, and desktop packaging smoke were NOT RUN.
+
+**Next step.** 2B.6, drive a scripted desktop battle through the shared engine.

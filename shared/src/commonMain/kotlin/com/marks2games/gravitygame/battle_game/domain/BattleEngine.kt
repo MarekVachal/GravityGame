@@ -82,12 +82,12 @@ class BattleEngine {
         updateLocation(base) { it.copy(enemyShipList = ships) }
     }
 
-    internal fun applyOpponentMove(move: SimplifiedMove, isSetup: Boolean): Boolean =
+    fun applyOpponentMove(move: SimplifiedMove, isSetup: Boolean): Boolean =
         applyDeployment(move, isSetup, local = false)
 
     // The wire represents a complete ordered deployment, so validate the final occupancy
     // before publishing. Sequential application would reject legal crossings at full nodes.
-    internal fun applyDeployment(move: SimplifiedMove, isSetup: Boolean, local: Boolean, recordAiMoves: Boolean = false): Boolean {
+    fun applyDeployment(move: SimplifiedMove, isSetup: Boolean, local: Boolean, recordAiMoves: Boolean = false): Boolean {
         val role = if (local) localPlayer else opponent
         val hostile = if (local) opponent else localPlayer
         val existing = locations.flatMap { node ->
@@ -185,7 +185,7 @@ class BattleEngine {
         return locations[destination].myShipList.size + shipsAlreadySelected < battlefield.shipLimitOnPosition
     }
 
-    internal fun moveFleet(start: Int, destination: Int, fleet: Map<ShipType, Int>, acceptableLoss: Int): Boolean {
+    fun moveFleet(start: Int, destination: Int, fleet: Map<ShipType, Int>, acceptableLoss: Int): Boolean {
         val origin = locations.getOrNull(start) ?: return false
         val target = locations.getOrNull(destination) ?: return false
         if (start == destination || acceptableLoss !in battleLossRange) return false
@@ -213,7 +213,7 @@ class BattleEngine {
         return true
     }
 
-    internal fun setAcceptableLoss(position: Int, acceptableLoss: Int): Boolean {
+    fun setAcceptableLoss(position: Int, acceptableLoss: Int): Boolean {
         if (position !in locations.indices || acceptableLoss !in battleLossRange || battlefield.isBase(position)) return false
         if (locations[position].myAcceptableLost == acceptableLoss) return true
         val updated = locations.toMutableList()
