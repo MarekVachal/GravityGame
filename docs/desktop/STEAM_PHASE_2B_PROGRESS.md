@@ -190,3 +190,19 @@ Verified the shared engine relocation at `6f06242` on `feature/steam-desktop`. T
 **Limitations.** The separate legacy-size batch, Android on-device gameplay and clean Windows VM checks were NOT RUN.
 
 **Next step.** Verify the packaged window, loaded bundled JVM and normal shutdown before closing this slice.
+
+## 2B.7 complete — final acceptance
+
+Verified the scripted battle commit at `5631d4e` on `feature/steam-desktop`. The Windows smoke succeeded in this slice and closed the open 2B.6 check. The launcher opened the Gravity Game window with Java overrides cleared and PATH limited to Windows System32. The window process loaded `runtime/bin/server/jvm.dll` from the generated image. Closing the window normally returned exit code 0 for both the window process and the launcher. The captured window showed P1 moving 0 → 1 and losing. The ordered fleets changed from P1 `[-12, -41]` and P2 `[-20, -30, -10]` to P1 `[]` and P2 `[-30, -10]`, corresponding to two P1 casualties and one P2 casualty.
+
+| Validation | Result |
+|---|---|
+| `:app:assembleDebug :app:testDebugUnitTest --rerun :shared:desktopTest --rerun :shared:testAndroidHostTest --rerun :desktopApp:createDistributable --offline` | Debug assembly, Hilt compilation and Windows packaging passed. Android had 86 passes and 2 opt-in skips. Both shared targets had 40 passes each. Zero failures. |
+| Focused Android regressions | 45 passed. The [acceptance report](STEAM_PHASE_2B_REPORT.md) lists the Gradle filters and runtime results. |
+| `:app:testDebugUnitTest --rerun --tests com.marks2games.gravitygame.battle_game.domain.HeadlessBattleTest.extendedBatch -PbattleSeed=1000 -PbattleScenarios=100 -PbattleExactIds=true --offline` | Passed. Seeds 1000–1099 produced 16 P1 wins, 7 P2 wins, 77 draws and 0 turn-limit exits. |
+| `:app:testDebugUnitTest --rerun --tests com.marks2games.gravitygame.battle_game.domain.ExpandedBattleSimulationTest -PbattleSeed=1000 -PbattleScenarios=1000 -PbattleExactIds=true --offline` | Passed. All 18 deterministic fields matched the tracked 2A.0 archive for seeds 1000–1999, excluding only `elapsedMs`. Outcomes were 306 P1 wins, 284 P2 wins, 385 draws and 25 turn-limit exits. Both batches had zero violations or ID substitutions. |
+| `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\docs\desktop\Inspect-DesktopImage.ps1` | Exit 0. 192 files, 48 archives, 10,230 entries, 1 Skiko DLL, zero flagged paths or credential markers. |
+
+**Limitations.** Android device launch and gameplay, clean Windows VM, live Firebase and two-client exchange, and minified release were NOT RUN.
+
+**Next step.** Phase 2B is accepted. The next port slice requires a separate scope decision.

@@ -149,3 +149,9 @@ Mixed-version online play remains a rollout risk because existing rooms carry no
 ## Phase 2A — shared model migration accepted
 
 Android and desktop now use the same portable battle enums, ships, Tiny topology, fleet and battle state, and deployment models. Android debug assembly and 94 unit tests passed, with two opt-in skips in the normal suite. Both shared targets passed 18 tests each. The 100-case and expanded exact-ID runs passed separately, with every expanded seed matching the 2A.0 archive. The Windows artifact inspection and bundled JVM launch/close passed. [Phase 2A acceptance report](STEAM_PHASE_2A_REPORT.md)
+
+## Phase 2B — shared battle engine migration accepted
+
+Android and desktop now use the same BattleEngine. Android supplies AI and Hilt bindings, and the Windows demo runs one fixed offline Tiny encounter. Debug assembly passed, with 86 Android unit passes and two opt-in skips. Both shared targets passed 40 cases each, and 45 focused Android regressions passed. The two exact-ID batches passed separately. All 1,000 expanded seeds matched every deterministic field in the 2A.0 archive, with zero violations or ID substitutions.
+
+Windows packaging and inspection passed. The scripted battle rendered a P1 loss with ordered P2 survivors `[-30, -10]`. The window loaded the bundled JVM and both the window process and launcher exited normally with code 0. Android device checks, clean Windows VM, live online exchange and minified release were NOT RUN. [Phase 2B acceptance report](STEAM_PHASE_2B_REPORT.md)
