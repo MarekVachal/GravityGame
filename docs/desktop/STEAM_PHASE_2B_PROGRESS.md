@@ -175,3 +175,18 @@ Compared all 1,000 seeds from 1000 through 1999 against the [tracked 2A.0 archiv
 **Limitations.** The separate legacy-size batch, on-device gameplay and injection checks, and desktop packaging smoke were NOT RUN.
 
 **Next step.** 2B.6, drive a scripted desktop battle through the shared engine.
+
+## 2B.6 implemented — scripted desktop battle
+
+Verified the shared engine relocation at `6f06242` on `feature/steam-desktop`. The desktop demo now sets up fixed fleets on Tiny, moves two P1 Cruisers from 0 to 1 through `BattleEngine.moveFleet`, and resolves combat through the shared engine. The window shows the ordered IDs before combat, ordered survivors, the P1 result and casualties for both sides. It retains the shared map, ship catalog and sample deployment display.
+
+| Validation | Result |
+|---|---|
+| `:app:assembleDebug :app:testDebugUnitTest --rerun :shared:desktopTest --rerun :shared:testAndroidHostTest --rerun :desktopApp:createDistributable --offline` | Debug assembly and Windows image packaging passed. Android had 86 passes, 2 opt-in skips and 0 failures. Shared desktop and Android host each had 40 passes, 0 skips and 0 failures. |
+| `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\docs\desktop\Inspect-DesktopImage.ps1` | Exit 0. Inspected 192 files, 48 archives, 10,230 entries and 1 Skiko DLL. Zero flagged paths or credential markers. |
+| `:app:testDebugUnitTest --rerun --tests com.marks2games.gravitygame.battle_game.domain.ExpandedBattleSimulationTest -PbattleSeed=1000 -PbattleScenarios=1000 -PbattleExactIds=true --offline` | Expanded exact-ID batch passed, 1 test, 0 skips or failures. All 18 deterministic fields in all 1,000 records matched the [tracked 2A.0 archive](reference/phase-2a0-e6538f5-exact-1000-1999.csv) by seed, excluding only `elapsedMs`. |
+| Bundled JVM smoke | NOT RUN to completion. Three Android Studio launch requests timed out at the tool boundary without reporting a process, loaded JVM path, rendered result or exit codes. The launcher and bundled JVM files were verified in the image. |
+
+**Limitations.** The separate legacy-size batch, Android on-device gameplay and clean Windows VM checks were NOT RUN.
+
+**Next step.** Verify the packaged window, loaded bundled JVM and normal shutdown before closing this slice.
